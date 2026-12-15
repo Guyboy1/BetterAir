@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BetterAir — a better interface for your MyPlace aircon</title>
+<meta name="description" content="A premium, local-first replacement UI for Advantage Air MyPlace / MyAir ducted aircon. Runs on an old Android tablet; every phone becomes a remote. No cloud, no accounts.">
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#16202a; --sub:#5b6b7b;
+    --line:#e3e8ee; --accent:#0a84ff; --accent-soft:#e8f2ff;
+    --cool:#38bdf8; --heat:#fb923c; --vent:#4ade80; --dry:#2dd4bf;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:860px;margin:0 auto;padding:0 20px}
+  a{color:var(--accent)}
+
+  header{padding:18px 0;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:750;font-size:17px;letter-spacing:-.02em}
+  .brand svg{width:24px;height:24px;color:var(--accent)}
+  header nav a{font-size:13.5px;font-weight:600;text-decoration:none;margin-left:18px}
+
+  .hero{display:flex;align-items:center;gap:44px;padding:44px 0 52px;flex-wrap:wrap}
+  .hero-text{flex:1 1 340px;min-width:280px}
+  h1{font-size:clamp(28px,5vw,40px);font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-bottom:14px}
+  h1 .accent{color:var(--accent)}
+  .lede{color:var(--sub);font-size:16px;margin-bottom:26px;max-width:46ch}
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:13px;padding:13px 20px;font-size:15px;font-weight:650;text-decoration:none;border:1px solid transparent}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
+  .btn svg{width:17px;height:17px}
+  .cta-note{font-size:12.5px;color:var(--sub);margin-top:12px}
+
+  /* phone mock */
+  .phone{flex:0 0 auto;width:236px;border-radius:34px;background:#0d1420;padding:10px;box-shadow:0 18px 44px rgba(13,20,32,.18)}
+  .screen{border-radius:26px;background:#f3f5fa;padding:18px 16px 14px;overflow:hidden}
+  .p-head{display:flex;justify-content:space-between;align-items:center;font-weight:750;font-size:14px;margin-bottom:14px}
+  .p-head svg{width:18px;height:18px;color:var(--accent)}
+  .p-modes{display:flex;gap:5px;margin-bottom:16px}
+  .p-mode{flex:1;text-align:center;font-size:9.5px;font-weight:700;padding:7px 0;border-radius:9px;background:#fff;color:#8a97a6;border:1px solid #e6ebf1}
+  .p-mode.on{background:var(--accent-soft);color:var(--accent);border-color:#bcd9ff}
+  .p-temp{text-align:center;font-size:56px;font-weight:800;letter-spacing:-.04em;line-height:1;margin:6px 0 2px}
+  .p-temp span{font-size:22px;vertical-align:top;color:#8a97a6}
+  .p-sub{text-align:center;font-size:10.5px;color:#8a97a6;margin-bottom:14px}
+  .p-stepper{display:flex;justify-content:center;gap:26px;margin-bottom:16px}
+  .p-step{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid #e6ebf1;display:grid;place-items:center;font-size:19px;font-weight:700;color:var(--accent)}
+  .p-rooms{display:flex;flex-direction:column;gap:6px}
+  .p-room{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e6ebf1;border-radius:10px;padding:7px 10px;font-size:10.5px;font-weight:650}
+  .p-room .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:6px}
+  .p-room .t{color:#8a97a6;font-weight:600}
+  .p-tabs{display:flex;justify-content:space-around;margin-top:14px;padding-top:9px;border-top:1px solid #e6ebf1;font-size:8.5px;font-weight:700;color:#8a97a6}
+  .p-tabs .on{color:var(--accent)}
+
+  section{padding:34px 0}
+  h2{font-size:22px;font-weight:750;letter-spacing:-.02em;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .feat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .feat svg{width:22px;height:22px;color:var(--accent);margin-bottom:10px}
+  .feat h3{font-size:15px;font-weight:700;margin-bottom:5px}
+  .feat p{font-size:13px;color:var(--sub)}
+
+  .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;counter-reset:h}
+  .how .step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;position:relative}
+  .how .step::before{counter-increment:h;content:counter(h);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:750;font-size:14px;margin-bottom:10px}
+  .how h3{font-size:15px;font-weight:700;margin-bottom:5px}
+  .how p{font-size:13px;color:var(--sub)}
+
+  .band{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;text-align:center;margin:10px 0 40px}
+  .band h2{margin-bottom:8px}
+  .band p{color:var(--sub);font-size:14px;margin-bottom:18px}
+  footer{padding:22px 0 40px;color:var(--sub);font-size:12.5px;text-align:center}
+  @media (max-width:640px){ .hero{gap:28px;padding-top:28px} .phone{margin:0 auto} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h13a3 3 0 1 1-3 3"/><path d="M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></svg>
+      BetterAir
+    </div>
+    <nav>
+      <a href="setup.html">Setup</a>
+      <a href="https://github.com/Guyboy1/BetterAir">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div class="hero-text">
+      <h1>Your MyPlace aircon,<br><span class="accent">minus the MyPlace app.</span></h1>
+      <p class="lede">BetterAir is a premium, local-first replacement interface for Advantage Air MyPlace&nbsp;/&nbsp;MyAir ducted systems. It runs on an old Android tablet on your wall — every phone in the house becomes a live remote. No cloud, no accounts, no internet required.</p>
+      <div class="cta-row">
+        <a class="btn primary" id="setupBtn" href="setup.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>
+          I'm on a tablet — take me to setup
+        </a>
+        <a class="btn ghost" href="https://github.com/Guyboy1/BetterAir">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+      <div class="cta-note" id="ctaNote">Free &amp; open source · one backend file + one frontend file · installs in minutes</div>
+    </div>
+
+    <div class="phone" aria-hidden="true">
+      <div class="screen">
+        <div class="p-head">MyHome
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h13a3 3 0 1 1-3 3"/><path d="M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></svg>
+        </div>
+        <div class="p-modes">
+          <div class="p-mode on">Cool</div><div class="p-mode">Heat</div><div class="p-mode">Vent</div><div class="p-mode">Dry</div>
+        </div>
+        <div class="p-temp">23<span>°</span></div>
+        <div class="p-sub">Off in 1h 30m</div>
+        <div class="p-stepper"><div class="p-step">−</div><div class="p-step">+</div></div>
+        <div class="p-rooms">
+          <div class="p-room"><span><span class="dot" style="background:var(--cool)"></span>Living</span><span class="t">24.5° · 23°</span></div>
+          <div class="p-room"><span><span class="dot" style="background:var(--heat)"></span>Bedroom</span><span class="t">26.0° · 22°</span></div>
+          <div class="p-room"><span><span class="dot" style="background:var(--vent)"></span>Study</span><span class="t">25.2° · 24°</span></div>
+        </div>
+        <div class="p-tabs"><span class="on">Home</span><span>Rooms</span><span>Routines</span><span>Insights</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Everything the wall panel does — and plenty it doesn't</h2>
+    <div class="grid">
+      <div class="feat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/></svg>
+        <h3>Live control, every room</h3>
+        <p>Power, mode, fan, per-room targets and airflow zones — instant updates on every phone at once, with per-room timers the original app never had.</p>
+      </div>
+      <div class="feat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+        <h3>Routines</h3>
+        <p>Scenes you can pin to the home screen, plus automations driven by temperature, time, weekdays or sunrise/sunset — all running on the tablet, even when every phone is asleep.</p>
+      </div>
+      <div class="feat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
+        <h3>Insights &amp; cost</h3>
+        <p>Temperature, usage, mode, cost and runtime graphs with 6 months of history. Estimated running cost per day, a daily budget that can warn, throttle or switch the AC off.</p>
+      </div>
+      <div class="feat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <h3>Local-first &amp; private</h3>
+        <p>No cloud, no accounts, no telemetry. Everything lives on your own hardware and works with the internet unplugged. Updates pull from GitHub only if you leave auto-update on.</p>
+      </div>
+      <div class="feat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>
+        <h3>Installs like an app</h3>
+        <p>Add to Home Screen on iPhone or Android and it launches full-screen. Light and dark themes, tuned for small phones and wall tablets alike.</p>
+      </div>
+      <div class="feat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>
+        <h3>Updates itself</h3>
+        <p>Installed from GitHub? BetterAir checks for updates every night at midnight and applies them safely — your scenes and history are never touched. Toggle in Settings.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="how">
+      <div class="step"><h3>Host it on a tablet</h3><p>Any always-on Android device with Termux — including the MyPlace wall tablet itself. Setup is a guided copy-paste page, no computer needed.</p></div>
+      <div class="step"><h3>It finds your aircon</h3><p>BetterAir auto-discovers the Advantage Air controller on your network (port 2025). On the wall tablet it connects to itself — zero configuration.</p></div>
+      <div class="step"><h3>Open it on any phone</h3><p>Everyone on the Wi-Fi opens the same address and gets the same live state. Add it to the home screen and it feels native.</p></div>
+    </div>
+  </section>
+
+  <div class="band">
+    <h2>Ready to set it up?</h2>
+    <p>The setup page walks you through Termux, permissions, and every Android "are you sure?" — with copy buttons for every command.</p>
+    <a class="btn primary" href="setup.html">Take me to the setup page</a>
+  </div>
+
+  <footer>BetterAir is an independent project and is not affiliated with Advantage Air. Cost figures are estimates, not metered consumption.</footer>
+</div>
+<script>
+if (/android/i.test(navigator.userAgent)) {
+  document.getElementById("ctaNote").textContent = "You're on Android — the setup button above is built for this device.";
+}
+</script>
+</body>
+</html>

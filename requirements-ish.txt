@@ -1,0 +1,8 @@
+# Pure-Python pins for iPad/iSH (Alpine, emulated) hosting.
+# pydantic v2 needs a Rust core that won't build on iSH — v1 falls back to pure Python.
+# server.py uses no pydantic models, so fastapi<0.100 + pydantic<2 is fully compatible.
+fastapi<0.100
+pydantic<2
+uvicorn
+httpx
+websockets

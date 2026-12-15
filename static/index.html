@@ -1,0 +1,2716 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>BetterAir</title>
+<meta name="description" content="A beautiful local-first controller for your Advantage Air system">
+<meta name="theme-color" content="#070b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BetterAir">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="icon" type="image/png" href="/static/icon-192.png">
+<style>
+/* ============================= TOKENS ============================= */
+:root{
+  --accent:#38bdf8; --accent-soft:rgba(56,189,248,.14);
+  --bg:#070b14; --bg2:#0b1120;
+  --card:rgba(255,255,255,.055); --card-solid:#111827;
+  --border:rgba(255,255,255,.09); --border-strong:rgba(255,255,255,.16);
+  --text:#f2f5fa; --text2:rgba(242,245,250,.62); --text3:rgba(242,245,250,.38);
+  --nav:rgba(10,14,26,.82); --sheet:#0d1424; --input:rgba(255,255,255,.07);
+  --danger:#f87171; --ok:#34d399; --warn:#fbbf24;
+  --shadow:0 12px 40px rgba(0,0,0,.45);
+  --spring:cubic-bezier(.22,1,.36,1);
+  --r-lg:26px; --r-md:18px; --r-sm:12px;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+[data-theme="light"]{
+  --bg:#f3f5fa; --bg2:#e9edf5;
+  --card:rgba(255,255,255,.88); --card-solid:#ffffff;
+  --border:rgba(15,23,42,.07); --border-strong:rgba(15,23,42,.14);
+  --text:#101828; --text2:rgba(16,24,40,.62); --text3:rgba(16,24,40,.4);
+  --nav:rgba(250,251,254,.88); --sheet:#ffffff; --input:rgba(16,24,40,.055);
+  --shadow:0 10px 30px rgba(30,41,59,.1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);height:100%}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+  background:var(--bg); color:var(--text); overflow:hidden;
+  font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
+  transition:background .5s ease,color .5s ease;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(60% 42% at 50% -6%, var(--accent-soft), transparent 70%),
+    radial-gradient(42% 30% at 92% 108%, var(--accent-soft), transparent 70%);
+  transition:background 1s ease; opacity:.9;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,select{font:inherit;color:inherit}
+::-webkit-scrollbar{width:0;height:0}
+
+/* ============================= LAYOUT ============================= */
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto}
+header{
+  display:flex;align-items:center;gap:clamp(6px,2vw,10px);
+  padding:calc(var(--safe-t) + clamp(8px,1.6vh,14px)) clamp(12px,4vw,20px) clamp(6px,1.2vh,10px);
+}
+.logo{display:flex;align-items:center;gap:clamp(6px,2vw,9px);font-weight:700;font-size:clamp(15px,4.6vw,19px);letter-spacing:-.02em;min-width:0}
+.logo svg{width:clamp(20px,5.6vw,26px);height:clamp(20px,5.6vw,26px);flex:none;color:var(--accent);transition:color .6s}
+#homeTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conn{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);
+  background:var(--card);border:1px solid var(--border);padding:5px 11px;border-radius:99px;margin-left:2px}
+.conn .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.conn.off .dot{background:var(--danger);box-shadow:0 0 8px var(--danger);animation:blink 1.2s infinite}
+.conn.demo .dot{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+@keyframes blink{50%{opacity:.35}}
+.spacer{flex:1}
+.icon-btn{
+  width:clamp(30px,8.6vw,38px);height:clamp(30px,8.6vw,38px);border-radius:50%;display:grid;place-items:center;
+  background:var(--card);border:1px solid var(--border);color:var(--text2);flex:none;
+  transition:transform .25s var(--spring),color .3s,background .3s;
+}
+.icon-btn:active{transform:scale(.88)}
+.icon-btn svg{width:clamp(15px,4.4vw,19px);height:clamp(15px,4.4vw,19px)}
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 16px calc(96px + var(--safe-b));scroll-behavior:smooth}
+main.lock{overflow:hidden;padding-bottom:calc(84px + var(--safe-b))}
+.view{display:none}
+.view.active{display:block}
+#view-home.active,#view-zones.active{display:flex;flex-direction:column;height:100%}
+
+/* tab bar */
+nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:40;
+  background:var(--nav);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-top:1px solid var(--border);
+  padding:clamp(5px,1.4vw,8px) clamp(4px,1.4vw,8px) calc(clamp(5px,1.4vw,8px) + var(--safe-b));
+  display:flex;justify-content:space-around;max-width:1100px;margin:0 auto;
+}
+.tab{
+  display:flex;flex-direction:column;align-items:center;gap:clamp(2px,0.7vw,3px);
+  font-size:clamp(9px,2.6vw,10.5px);font-weight:600;color:var(--text3);
+  padding:clamp(3px,1vw,5px) clamp(8px,3vw,14px);border-radius:14px;
+  transition:color .3s,transform .25s var(--spring);position:relative;
+}
+.tab svg{width:clamp(18px,5.4vw,23px);height:clamp(18px,5.4vw,23px);transition:transform .35s var(--spring)}
+.tab.active{color:var(--accent)}
+.tab.active svg{transform:translateY(-2px) scale(1.08)}
+.tab:active{transform:scale(.9)}
+
+/* ============================= SHARED ============================= */
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  padding:18px;transition:border-color .4s,background .4s;
+}
+.section-title{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin:22px 4px 10px}
+.row{display:flex;align-items:center;gap:10px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:13px 20px;border-radius:16px;font-weight:650;font-size:15px;
+  background:var(--input);border:1px solid var(--border);
+  transition:transform .25s var(--spring),background .3s,opacity .3s;
+}
+.btn:active{transform:scale(.95)}
+.btn.primary{background:var(--accent);color:#04121f;border-color:transparent}
+.btn.danger{color:var(--danger)}
+.btn.block{width:100%}
+.btn svg{width:17px;height:17px}
+.btn.small{padding:8px 14px;font-size:13px;border-radius:12px}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:99px;
+  font-size:12.5px;font-weight:600;background:var(--input);border:1px solid var(--border);color:var(--text2);
+  transition:all .3s var(--spring);
+}
+.chip svg{width:14px;height:14px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.chip:active{transform:scale(.93)}
+
+/* segmented control */
+.seg{position:relative;display:flex;background:var(--input);border:1px solid var(--border);border-radius:16px;padding:4px;gap:2px}
+.seg .thumb{
+  position:absolute;top:4px;bottom:4px;border-radius:12px;background:var(--accent);
+  transition:left .4s var(--spring),width .4s var(--spring),background .5s;
+  box-shadow:0 4px 18px var(--accent-soft);opacity:.92;
+}
+.seg button{
+  position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:9px 4px;border-radius:12px;font-size:11px;font-weight:650;color:var(--text2);
+  transition:color .3s;min-width:0;
+}
+.seg button svg{width:19px;height:19px}
+.seg button.on{color:#04121f}
+[data-theme="light"] .seg button.on{color:#fff}
+.seg.flat button{flex-direction:row;padding:9px 6px;font-size:13px;justify-content:center}
+
+/* switch */
+.switch{position:relative;width:50px;height:30px;border-radius:99px;background:var(--input);border:1px solid var(--border-strong);transition:background .35s,border-color .35s;flex:none}
+.switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+  background:var(--text2);transition:transform .35s var(--spring),background .35s;
+}
+.switch.on{background:var(--accent);border-color:transparent}
+.switch.on::after{transform:translateX(20px);background:#fff}
+
+/* stepper */
+.stepper{display:flex;align-items:center;gap:2px;background:var(--input);border:1px solid var(--border);border-radius:14px;padding:3px}
+.stepper button{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--text2);transition:background .25s,transform .2s var(--spring)}
+.stepper button:active{background:var(--accent-soft);color:var(--accent)}
+.stepper button svg{width:16px;height:16px}
+.stepper .val{min-width:56px;text-align:center;font-weight:700;font-size:16px}
+
+/* range slider */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(to right,var(--accent) var(--fill,50%),var(--input) var(--fill,50%))}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;margin-top:-9px;
+  box-shadow:0 2px 10px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.06);transition:transform .2s var(--spring);
+}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
+input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:var(--input)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:none;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+
+/* text inputs */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12.5px;font-weight:650;color:var(--text2)}
+.field input[type=text],.field input[type=number],.field select,.field input[type=time]{
+  background:var(--input);border:1px solid var(--border);border-radius:14px;
+  padding:12px 14px;font-size:15px;color:var(--text);outline:none;width:100%;
+  transition:border-color .3s;
+}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field select{appearance:none;-webkit-appearance:none}
+.field .hint{font-size:11.5px;color:var(--text3)}
+
+/* ============================= HOME ============================= */
+.hero{position:relative;overflow:hidden;padding:16px 18px 14px;margin-top:2px}
+#view-home .hero{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:clamp(3px,1vh,10px)}
+.hero::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(90% 70% at 50% 0%,var(--accent-soft),transparent 75%);
+  transition:background 1s;
+}
+#airflow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9;z-index:6}
+.hero-top{position:relative;z-index:7;display:flex;align-items:flex-start;justify-content:space-between}
+.hero-status{font-size:13px;font-weight:650;color:var(--text2);letter-spacing:.04em;text-transform:uppercase}
+.hero-mode{font-size:26px;font-weight:750;letter-spacing:-.02em;margin-top:2px;transition:color .5s}
+.power{
+  width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:var(--input);border:1px solid var(--border-strong);color:var(--text3);
+  transition:all .45s var(--spring);position:relative;
+}
+.power svg{width:24px;height:24px}
+.power.on{background:var(--accent);color:#04121f;border-color:transparent;box-shadow:0 0 26px var(--accent-soft),0 0 60px var(--accent-soft)}
+.power.on::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1.5px solid var(--accent);opacity:.45}
+.power:active{transform:scale(.88)}
+
+/* temperature display + stepper + timer */
+.temp-block{position:relative;z-index:7;text-align:center;padding:0}
+.temp-row{display:flex;align-items:center;justify-content:center;gap:clamp(10px,4vw,26px)}
+.temp-btn{
+  width:52px;height:52px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:var(--input);border:1px solid var(--border-strong);color:var(--text2);
+  transition:transform .2s var(--spring),background .25s,color .25s;
+}
+.temp-btn svg{width:22px;height:22px}
+.temp-btn:active{background:var(--accent-soft);color:var(--accent)}
+.big-temp{font-size:clamp(54px,10vh,86px);font-weight:200;letter-spacing:-.045em;line-height:1.05;min-width:2.2em}
+.big-temp .deg{font-size:.5em;font-weight:250}
+.temp-sub{font-size:13px;color:var(--text2);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
+.temp-sub b{color:var(--text);font-weight:650}
+.set-line{font-size:12.5px;color:var(--text3);font-weight:600;margin-top:3px;min-height:16px}
+.set-line b{color:var(--text2)}
+.timer-block{position:relative;z-index:7;display:flex;flex-direction:column;align-items:center;gap:7px}
+.timer-row{display:flex;align-items:center;gap:10px}
+.timer-bin{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--text3);background:var(--input);border:1px solid var(--border);transition:color .25s}
+.timer-bin svg{width:17px;height:17px}
+.timer-bin:active{color:var(--danger)}
+.timer-read{display:flex;align-items:baseline;gap:8px;padding:8px 18px;border-radius:16px;transition:background .25s}
+.timer-read:active{background:var(--input)}
+.timer-read .lbl{font-size:15.5px;font-weight:650;color:var(--text2)}
+.timer-read .v{font-size:35px;font-weight:300;letter-spacing:-.02em}
+.timer-read .u{font-size:13px;color:var(--text3);font-weight:600}
+.timer-read.none .v{color:var(--text3)}
+.timer-step{padding:2px}
+.timer-step button{width:34px;height:34px}
+.timer-step button svg{width:15px;height:15px}
+.timer-chips{display:flex;gap:6px}
+.timer-chips .chip{padding:5px 11px;font-size:11.5px}
+
+.hero-controls{position:relative;margin-top:0;display:flex;flex-direction:column;gap:clamp(6px,1.2vh,12px)}
+.auto-targets{display:flex;gap:10px}
+.auto-targets .card{flex:1;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;border-radius:var(--r-md)}
+.auto-targets .lbl{font-size:12.5px;font-weight:650;color:var(--text2);display:flex;align-items:center;gap:6px}
+.auto-targets .lbl svg{width:15px;height:15px}
+
+.home-bottom{display:flex;flex-direction:column;gap:6px;position:relative;z-index:7}
+.qb-row{display:flex;justify-content:center;gap:8px;overflow-x:auto;padding:2px}
+.qb{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:var(--input);border:1px solid var(--border);font-size:12px;font-weight:650;color:var(--text2);flex:none;max-width:46vw;transition:background .25s}
+.qb:active{background:var(--accent-soft);color:var(--accent)}
+.qb .e{font-size:14px;flex:none}
+.qb .qb-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#budgetBanner{margin:2px 0 8px;padding:9px 14px;border-radius:14px;font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:8px;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.4);color:var(--warn)}
+#budgetBanner.crit{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4);color:var(--danger)}
+#budgetBanner svg{width:15px;height:15px;flex:none}
+.stat-strip{display:flex;gap:10px;margin-top:14px}
+.stat-strip .mini{flex:1;background:var(--card);border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;text-align:center}
+.mini .v{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.mini .k{font-size:11px;color:var(--text3);font-weight:600;margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
+
+/* ============================= ZONES ============================= */
+.zone-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.zone-grid{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.zone-grid{grid-template-columns:1fr 1fr 1fr}}
+.zone-card{position:relative;overflow:hidden;padding:16px 16px 14px;transition:transform .3s var(--spring),border-color .4s}
+.zone-card:active{transform:scale(.985)}
+.zone-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--zaccent,var(--accent));opacity:.9;transition:background .4s}
+.zone-card.closed{opacity:.72}
+.zone-head{display:flex;align-items:center;gap:8px}
+.zone-name{font-weight:700;font-size:15.5px;letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zone-star{color:var(--text3);width:30px;height:30px;display:grid;place-items:center;border-radius:50%;transition:color .3s,transform .3s var(--spring)}
+.zone-star svg{width:17px;height:17px}
+.zone-star.on{color:var(--warn)}
+.zone-star:active{transform:scale(1.3)}
+.zone-pal{color:var(--text3);width:30px;height:30px;display:grid;place-items:center;border-radius:50%}
+.zone-pal svg{width:15px;height:15px}
+.zone-body{display:flex;align-items:flex-end;justify-content:space-between;margin-top:10px;gap:8px}
+.zone-measured{font-size:38px;font-weight:250;letter-spacing:-.03em;line-height:1}
+.zone-measured small{font-size:15px;font-weight:400;color:var(--text2)}
+.zone-measured .na{font-size:15px;color:var(--text3);font-weight:500}
+.zone-target-lbl{font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;text-align:right}
+.zone-spark{width:100%;height:34px;margin-top:10px;display:block}
+.zone-foot{display:flex;align-items:center;gap:10px;margin-top:10px}
+.zone-foot .damper{flex:1;display:flex;align-items:center;gap:8px}
+.zone-foot .damper span{font-size:11px;color:var(--text3);font-weight:650;min-width:34px;text-align:right}
+.zone-open-lbl{font-size:12px;font-weight:650;color:var(--text2);min-width:42px}
+.badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--input);color:var(--text3);letter-spacing:.04em}
+.badge.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+.badge.err{background:rgba(248,113,113,.15);color:var(--danger)}
+
+/* ============================= SCENES / AUTOMATIONS ============================= */
+.item-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:800px){.item-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.scene-card{display:flex;flex-direction:column;gap:8px;padding:18px 16px;position:relative;transition:transform .3s var(--spring)}
+.scene-card:active{transform:scale(.95)}
+.scene-emoji{font-size:30px;line-height:1}
+.scene-name{font-weight:700;font-size:15px}
+.scene-meta{font-size:11.5px;color:var(--text3);font-weight:550;line-height:1.5}
+.scene-edit{position:absolute;top:10px;right:10px;color:var(--text3);width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
+.scene-edit svg{width:14px;height:14px}
+.add-card{border-style:dashed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text3);min-height:120px;font-weight:650;font-size:14px}
+.add-card svg{width:24px;height:24px}
+
+.auto-item{display:flex;flex-direction:column;gap:10px;padding:16px;margin-bottom:12px}
+.auto-item .top{display:flex;align-items:center;gap:10px}
+.auto-item .name{font-weight:700;font-size:15.5px;flex:1}
+.auto-item .desc{font-size:12.5px;color:var(--text2);line-height:1.55}
+.auto-item .meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text3)}
+.auto-item .meta .spacer{flex:1}
+.auto-item.disabled{opacity:.55}
+.log-row{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border);font-size:13px}
+.log-row:last-child{border:none}
+.log-row .t{color:var(--text3);font-size:11.5px;min-width:74px}
+.log-row svg{width:14px;height:14px;color:var(--accent)}
+
+/* builder */
+.cond-row,.act-row{background:var(--input);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;margin-bottom:10px;position:relative}
+.cond-row .rm,.act-row .rm{position:absolute;top:8px;right:8px;color:var(--text3);width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
+.cond-row .rm svg,.act-row .rm svg{width:13px;height:13px}
+.cond-row select,.act-row select{width:100%;background:var(--card-solid);border:1px solid var(--border);border-radius:10px;padding:9px 10px;font-size:13.5px;margin-bottom:8px;color:var(--text)}
+.cond-fields,.act-fields{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.act-dur{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12.5px;color:var(--text2);font-weight:600}
+.act-dur svg{width:14px;height:14px;color:var(--accent);flex:none}
+.act-dur .nstepper{flex:none}
+.cond-fields select,.cond-fields input,.act-fields select,.act-fields input{
+  background:var(--card-solid);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text);min-width:0;
+}
+.cond-fields input[type=number]{width:76px}
+.cond-fields input[type=time]{width:106px}
+.day-pills{display:flex;gap:4px}
+.day-pills button{width:32px;height:32px;border-radius:10px;font-size:11.5px;font-weight:700;background:var(--card-solid);border:1px solid var(--border);color:var(--text3)}
+.day-pills button.on{background:var(--accent);color:#04121f;border-color:transparent}
+.op-toggle{display:inline-flex;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:3px;gap:2px}
+.op-toggle button{padding:6px 16px;border-radius:9px;font-size:12.5px;font-weight:700;color:var(--text3)}
+.op-toggle button.on{background:var(--accent);color:#04121f}
+
+/* ============================= STATS ============================= */
+.range-row{display:flex;gap:8px;margin:6px 0 14px;flex-wrap:wrap;align-items:center}
+#datePick{background:var(--input);border:1px solid var(--border);border-radius:99px;padding:6px 12px;font-size:12px;color:var(--text2);font-weight:600;outline:none}
+#datePick.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.chart-card{padding:16px 12px 10px}
+#chart{width:100%;height:260px;display:block;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:6px;padding:10px 6px 6px}
+.legend .chip{font-size:11.5px;padding:5px 10px}
+.legend .swatch{width:9px;height:9px;border-radius:3px;flex:none}
+.legend .chip.off{opacity:.4}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:800px){.analytics-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.an-card{padding:14px}
+.an-card .zn{font-size:12.5px;font-weight:700;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-card .cur{font-size:26px;font-weight:300;margin-top:4px}
+.an-card .rng{font-size:11.5px;color:var(--text3);margin-top:3px}
+.an-card .trend{font-size:12px;font-weight:700;margin-top:6px;display:flex;align-items:center;gap:4px}
+.an-card .trend svg{width:13px;height:13px}
+.trend.up{color:var(--danger)}.trend.down{color:var(--accent)}.trend.flat{color:var(--text3)}
+
+/* ============================= BOOT SCREEN ============================= */
+#boot{
+  position:fixed;inset:0;z-index:70;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 28px calc(32px + var(--safe-b));text-align:center;
+  transition:opacity .6s ease,visibility .6s;
+}
+#boot::before{content:"";position:absolute;inset:0;background:radial-gradient(55% 40% at 50% 30%,var(--accent-soft),transparent 70%)}
+#boot.hide{opacity:0;visibility:hidden;pointer-events:none}
+#boot > *{position:relative}
+.boot-logo{width:74px;height:74px;border-radius:24px;background:var(--card);border:1px solid var(--border);display:grid;place-items:center;color:var(--accent);box-shadow:var(--shadow);animation:bootFloat 3s ease-in-out infinite}
+.boot-logo svg{width:36px;height:36px}
+@keyframes bootFloat{50%{transform:translateY(-7px)}}
+.boot-title{font-size:26px;font-weight:750;letter-spacing:-.02em;margin-top:18px}
+.boot-status{font-size:14px;color:var(--text2);margin-top:8px;min-height:20px}
+.boot-spin{width:26px;height:26px;margin-top:22px;border-radius:50%;border:2.5px solid var(--border-strong);border-top-color:var(--accent);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.boot-manual{width:100%;max-width:360px;margin-top:26px;text-align:left;animation:viewIn2 .5s var(--spring)}
+@keyframes viewIn2{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.boot-manual .card{padding:16px}
+.boot-manual h3{font-size:14.5px;font-weight:700;margin-bottom:6px}
+.boot-manual p{font-size:12.5px;color:var(--text2);line-height:1.55;margin-bottom:10px}
+.boot-manual .row{gap:8px}
+.boot-manual input{flex:1;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:11px 13px;font-size:14px;color:var(--text);outline:none;min-width:0}
+.boot-manual input:focus{border-color:var(--accent)}
+.boot-err{font-size:12.5px;color:var(--danger);margin-top:8px;min-height:16px}
+.boot-skip{margin-top:14px;font-size:12.5px;color:var(--text3);text-decoration:underline}
+
+/* ============================= ROOM LIST ============================= */
+#roomList{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px}
+.room-row{
+  flex:1;min-height:44px;max-height:76px;display:flex;align-items:center;gap:4px;
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:3px 8px;cursor:pointer;position:relative;overflow:hidden;
+  transition:background .35s,opacity .35s,border-color .35s,transform .2s var(--spring);
+}
+.room-row:active{background:var(--input)}
+.room-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3.5px;background:var(--zaccent,var(--accent));opacity:.85}
+.room-row.closed{opacity:.5}
+.room-row.main{background:var(--accent-soft);border-color:var(--accent)}
+.room-row .nm{flex:1;min-width:0;font-weight:650;font-size:clamp(11.5px,3.2vw,13.5px);display:flex;align-items:center;gap:4px}
+.room-row .nm-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.room-row .m-badge{
+  flex:none;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#04121f;
+  font-size:9px;font-weight:800;display:grid;place-items:center;letter-spacing:0;
+}
+[data-theme="light"] .room-row .m-badge{color:#fff}
+.room-row .stepper{padding:2px;border-radius:10px;flex:none}
+.room-row .stepper button{width:22px;height:26px;border-radius:8px}
+.room-row .stepper button svg{width:11px;height:11px}
+.room-row .stepper .val{min-width:38px;font-size:12.5px}
+.room-row .cur{
+  flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;
+  min-width:28px;padding:2px 2px;border-radius:9px;transition:background .25s;
+}
+.room-row .cur svg{width:12px;height:12px;color:var(--text3)}
+.room-row .cur .cv{font-size:10.5px;font-weight:650;color:var(--text2);letter-spacing:-.01em}
+.room-row .cur:active{background:var(--accent-soft)}
+.room-row.main .cur svg{color:var(--accent)}
+.room-row .airflow{flex:none;display:flex;align-items:center;gap:5px;width:clamp(110px,32vw,142px)}
+.room-row .airflow svg{width:13px;height:13px;color:var(--text3);flex:none}
+.room-row .airflow input[type=range]{height:24px;flex:1;min-width:0}
+.room-row .airflow input[type=range]::-webkit-slider-runnable-track{height:5px}
+.room-row .airflow input[type=range]::-webkit-slider-thumb{width:17px;height:17px;margin-top:-6px}
+.room-row .airflow span{font-size:10.5px;font-weight:700;color:var(--text2);min-width:34px;text-align:right}
+.room-row .pal{flex:none;width:18px;height:18px;display:grid;place-items:center;color:var(--text3);border-radius:50%}
+.room-row .pal svg{width:11px;height:11px}
+/* compact room timer: trash | +/value/− stack | +15 */
+.rt-bar{flex:none;display:flex;align-items:center;gap:1px;padding:2px 2px 2px 3px;border-radius:10px;background:var(--input);border:1px solid var(--border);transition:background .25s,border-color .25s}
+.rt-bar button{width:18px;height:15px;border-radius:6px;display:grid;place-items:center;color:var(--text2);transition:background .2s,color .2s}
+.rt-bar button svg{width:9px;height:9px}
+.rt-bar button:active{background:var(--accent-soft);color:var(--accent)}
+.rt-bar [data-rtact="del"]{color:var(--text3);height:32px}
+.rt-bar [data-rtact="del"]:active{color:var(--danger)}
+.rt-vstack{display:flex;flex-direction:column;align-items:center}
+.rt-bar .rt-val{min-width:32px;text-align:center;font-size:9.5px;font-weight:750;line-height:1.15;color:var(--text3);white-space:nowrap}
+.rt-bar .rt-15{width:auto;height:32px;padding:0 4px;font-size:9px;font-weight:800;letter-spacing:.01em}
+.rt-bar.on{background:var(--accent-soft);border-color:var(--accent)}
+.rt-bar.on .rt-val{color:var(--accent)}
+.room-row .state-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.room-row.closed .state-dot{background:var(--text3);box-shadow:none}
+@media (max-width:340px){
+  .room-row .pal{display:none}
+  .room-row .stepper button{width:20px}
+  .room-row .stepper .val{min-width:34px}
+  .rt-bar .rt-val{min-width:30px}
+}
+
+/* ============================= COST CARD / GRAPHS ============================= */
+.chart-title{font-size:13px;font-weight:750;letter-spacing:.02em;color:var(--text2);padding:2px 6px 8px}
+.chart-note{font-size:11px;color:var(--text3);padding:6px 6px 2px;line-height:1.45}
+.auto-card{display:flex;flex-direction:column;gap:8px;padding:16px 14px;position:relative;transition:background .3s,opacity .3s}
+.auto-card.disabled{opacity:.55}
+.auto-card .top{display:flex;align-items:center;gap:8px}
+.auto-card .zap{width:28px;height:28px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.auto-card .zap svg{width:15px;height:15px}
+.auto-card .name{flex:1;font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto-card .when{font-size:11.5px;color:var(--text3);line-height:1.5}
+.auto-card .switch{width:40px;height:24px}
+.auto-card .switch::after{width:18px;height:18px}
+.auto-card .switch.on::after{transform:translateX(16px)}
+.add-split{display:flex;padding:0;overflow:hidden;min-height:120px;border-style:dashed}
+.add-split button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--text3);font-weight:650;font-size:12px}
+.add-split button+button{border-left:1px dashed var(--border-strong)}
+.add-split svg{width:22px;height:22px}
+.local-badge{font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--input);color:var(--text3);letter-spacing:.04em}
+.cost-card{padding:16px;margin-bottom:12px}
+.cost-top{display:flex;align-items:flex-start;gap:12px}
+.cost-big{font-size:34px;font-weight:250;letter-spacing:-.03em;line-height:1}
+.cost-big small{font-size:13px;font-weight:600;color:var(--text3);letter-spacing:0}
+.cost-meta{font-size:11.5px;color:var(--text3);margin-top:5px;line-height:1.5}
+.cost-live{margin-left:auto;text-align:right;flex:none}
+.cost-live .w{font-size:19px;font-weight:650}
+.cost-live .l{font-size:10.5px;color:var(--text3);font-weight:650;text-transform:uppercase;letter-spacing:.05em}
+.cost-card select{width:100%;margin-top:12px;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--text)}
+
+/* ============================= SHEETS / TOASTS ============================= */
+#overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .35s}
+#overlay.open{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:51;max-width:640px;margin:0 auto;
+  background:var(--sheet);border:1px solid var(--border);border-bottom:none;
+  border-radius:28px 28px 0 0;box-shadow:var(--shadow);
+  transform:translateY(105%);transition:transform .5s var(--spring);
+  max-height:88vh;display:flex;flex-direction:column;
+  padding-bottom:var(--safe-b);
+}
+.sheet.open{transform:none}
+.sheet-handle{width:40px;height:4.5px;border-radius:99px;background:var(--border-strong);margin:10px auto 0;flex:none}
+.sheet-head{display:flex;align-items:center;padding:14px 20px 8px;flex:none}
+.sheet-title{font-size:18px;font-weight:750;letter-spacing:-.01em;flex:1}
+.sheet-body{overflow-y:auto;padding:8px 20px 24px}
+#toasts{position:fixed;top:calc(var(--safe-t) + 12px);left:0;right:0;z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{
+  display:flex;align-items:center;gap:9px;padding:11px 18px;border-radius:99px;
+  background:var(--card-solid);border:1px solid var(--border-strong);box-shadow:var(--shadow);
+  font-size:13.5px;font-weight:600;animation:toastIn .45s var(--spring);max-width:88vw;
+}
+.toast svg{width:16px;height:16px;color:var(--accent);flex:none}
+.toast.out{animation:toastOut .35s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(-18px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-14px) scale(.92)}}
+
+/* settings */
+.set-row{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--border)}
+.set-row:last-child{border:none}
+.set-row .lbl{flex:1}
+.set-row .lbl .t{font-size:14.5px;font-weight:650}
+.set-row .lbl .s{font-size:12px;color:var(--text3);margin-top:2px;line-height:1.4}
+.set-row svg.lead{width:19px;height:19px;color:var(--accent);flex:none}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;transition:transform .25s var(--spring)}
+.swatches button.on{border-color:var(--text);transform:scale(1.12)}
+.emoji-row{display:flex;gap:6px;flex-wrap:wrap}
+.emoji-row button{width:42px;height:42px;font-size:22px;border-radius:12px;background:var(--input);border:1px solid var(--border)}
+.emoji-row button.on{border-color:var(--accent);background:var(--accent-soft)}
+.empty{color:var(--text3);text-align:center;padding:34px 20px;font-size:13.5px;line-height:1.6}
+.empty svg{width:34px;height:34px;display:block;margin:0 auto 10px;opacity:.5}
+.steps{counter-reset:s;list-style:none;margin:8px 0}
+.steps li{counter-increment:s;position:relative;padding:8px 0 8px 38px;font-size:13.5px;color:var(--text2);line-height:1.5}
+.steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:12.5px;display:grid;place-items:center}
+/* ============================= CUSTOM INPUTS ============================= */
+/* hide native number spinners everywhere */
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+/* custom select */
+.cselect{position:relative;display:inline-block;vertical-align:middle}
+.cselect-btn{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  background:var(--card-solid);border:1px solid var(--border);border-radius:12px;
+  padding:10px 12px;font-size:13.5px;font-weight:600;color:var(--text);text-align:left;
+  transition:border-color .25s,background .25s;
+}
+.cselect-btn:active{border-color:var(--accent)}
+.cselect-btn .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cselect-btn svg{width:15px;height:15px;color:var(--text3);flex:none;transition:transform .3s var(--spring)}
+.cselect.open .cselect-btn{border-color:var(--accent)}
+.cselect.open .cselect-btn svg{transform:rotate(180deg)}
+.field .cselect{display:block;width:100%}
+.field .cselect-btn{padding:12px 14px;font-size:15px;border-radius:14px;background:var(--input)}
+.cost-card .cselect{display:block;width:100%;margin-top:12px}
+.cselect-menu{
+  position:fixed;z-index:300;min-width:180px;max-height:264px;overflow-y:auto;
+  background:var(--card-solid);border:1px solid var(--border-strong);border-radius:14px;
+  box-shadow:var(--shadow);padding:5px;animation:csIn .22s var(--spring);
+}
+@keyframes csIn{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+.cselect-opt{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  padding:10px 12px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--text);text-align:left;
+}
+.cselect-opt:active{background:var(--accent-soft)}
+.cselect-opt.on{color:var(--accent)}
+.cselect-opt svg{width:15px;height:15px;flex:none}
+/* custom number stepper */
+.nstepper{display:inline-flex;align-items:center;gap:2px;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:2px;vertical-align:middle}
+.nstepper .ns-btn{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--text2);flex:none;transition:background .2s,color .2s}
+.nstepper .ns-btn:active{background:var(--accent-soft);color:var(--accent)}
+.nstepper .ns-btn svg{width:14px;height:14px}
+.nstepper .ns-val{width:56px;min-width:0;text-align:center;background:transparent;border:none;outline:none;font-weight:700;font-size:14px;color:var(--text);padding:4px 0}
+/* date chip + calendar */
+#datePick{display:inline-flex;align-items:center;gap:6px}
+#datePick svg{width:14px;height:14px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-head .mo{font-size:16px;font-weight:750}
+.cal-nav{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--input);border:1px solid var(--border);color:var(--text2)}
+.cal-nav svg{width:16px;height:16px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-dow{font-size:11px;font-weight:700;color:var(--text3);text-align:center;padding:4px 0}
+.cal-day{aspect-ratio:1;display:grid;place-items:center;border-radius:12px;font-size:13.5px;font-weight:600;color:var(--text);background:transparent;transition:background .2s}
+.cal-day:active{background:var(--accent-soft)}
+.cal-day.dim{color:var(--text3);opacity:.4}
+.cal-day.today{border:1px solid var(--border-strong)}
+.cal-day.on{background:var(--accent);color:#04121f}
+[data-theme="light"] .cal-day.on{color:#fff}
+.cal-day.empty{pointer-events:none}
+@media(min-width:760px){
+  .dial-wrap{width:300px}
+  main{padding-left:24px;padding-right:24px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3M3 12h13a3 3 0 1 1-3 3M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+<symbol id="i-cool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.34 7l17.32 10M3.34 17L20.66 7M12 2l-2.2 2.2M12 2l2.2 2.2M12 22l-2.2-2.2M12 22l2.2-2.2M3.34 7l3 .8M3.34 7l.8 3M20.66 17l-3-.8M20.66 17l-.8-3M3.34 17l.8-3M3.34 17l3-.8M20.66 7l-.8 3M20.66 7l-3 .8"/></symbol>
+<symbol id="i-heat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4.4 0 7-2.8 7-6.5 0-4-3-6-4.5-9.5-2 2-2.5 4-2.5 6C10.5 9 9 5.5 9 3c-3 2.5-4 6.5-4 9.5C5 19.2 7.6 22 12 22z"/></symbol>
+<symbol id="i-dry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a7 7 0 0 0 7-7c0-4-3.5-7.5-7-11-3.5 3.5-7 7-7 11a7 7 0 0 0 7 7z"/></symbol>
+<symbol id="i-vent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8c0-3.5-1.5-5.8-4-6.3 1-1 5.5-1.5 6.5 2 .6 2-1 4.3-2.5 4.3zM14.2 12c3.5 0 5.8-1.5 6.3-4 1 1 1.5 5.5-2 6.5-2 .6-4.3-1-4.3-2.5zM12 14.2c0 3.5 1.5 5.8 4 6.3-1 1-5.5 1.5-6.5-2-.6-2 1-4.3 2.5-4.3zM9.8 12c-3.5 0-5.8 1.5-6.3 4-1-1-1.5-5.5 2-6.5 2-.6 4.3 1 4.3 2.5z"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9zM5 16l.7 1.6L7.3 18l-1.6.7L5 20.3l-.7-1.6L2.7 18l1.6-.4z"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8M6.3 6.5a8 8 0 1 0 11.4 0"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5M5 9.5V21h14V9.5"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-wand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 8.2l1.2 2.6 2.6 1.2-2.6 1.2-1.2 2.6-1.2-2.6-2.6-1.2 2.6-1.2z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.14-1.4l2-1.55-2-3.46-2.35.95a7 7 0 0 0-2.42-1.4L13.7 2.6h-3.4l-.39 2.54a7 7 0 0 0-2.42 1.4l-2.35-.95-2 3.46 2 1.55A7 7 0 0 0 5 12c0 .48.05.94.14 1.4l-2 1.55 2 3.46 2.35-.95a7 7 0 0 0 2.42 1.4l.39 2.54h3.4l.39-2.54a7 7 0 0 0 2.42-1.4l2.35.95 2-3.46-2-1.55c.09-.46.14-.92.14-1.4z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-thermo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/></symbol>
+<symbol id="i-star-f" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/></symbol>
+<symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.8 2M9.5 2.5h5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4.8v14.4L19 12z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 6.5L12 3l4 3.5M5 12v8h14v-8"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11.5l4 4 4-4M5 19h14"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.4-2.2-.8-1.6.2-3.3 2-3.3H18a3.5 3.5 0 0 0 3.5-3.5C21.5 7 17.2 3 12 3z"/><circle cx="7.8" cy="10.5" r="1.1" fill="currentColor"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor"/><circle cx="16.2" cy="10.5" r="1.1" fill="currentColor"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="i-flat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9M14 10a5 5 0 0 0-7.1 0l-2.4 2.4a5 5 0 0 0 7.1 7.1L13 18.1"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.4"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-chev-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-chev-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M3.5 10h17M8 2.5V6M16 2.5V6"/></symbol>
+</defs>
+</svg>
+
+<div id="boot">
+  <div class="boot-logo"><svg><use href="#i-wind"/></svg></div>
+  <div class="boot-title" id="bootTitle">MyHome</div>
+  <div class="boot-status" id="bootStatus">Connecting to your Advantage Air system…</div>
+  <div class="boot-spin" id="bootSpin"></div>
+  <button class="boot-skip" id="bootAnyway">Continue anyway (offline)</button>
+  <div class="boot-manual" id="bootManual" style="display:none">
+    <div class="card">
+      <h3>Enter the controller's IP address</h3>
+      <p>On the Advantage Air wall tablet, open <b>MyPlace → Settings → System info</b> (or your router's device list) to find its IP — it looks like <b>192.168.1.50</b>. Port 2025 is used automatically.</p>
+      <div class="row"><input id="bootIp" type="text" inputmode="decimal" placeholder="e.g. 192.168.1.50" value=""><button class="btn primary small" id="bootConnect">Connect</button></div>
+      <div class="boot-err" id="bootErr"></div>
+    </div>
+    <button class="boot-skip" id="bootRetry">Keep searching automatically</button>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo"><svg><use href="#i-wind"/></svg><span id="homeTitle">MyHome</span><span id="hdrDot" style="display:none;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:2px"></span></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="themeBtn" title="Toggle theme"><svg><use href="#i-moon"/></svg></button>
+    <button class="icon-btn" id="settingsBtn" title="Settings"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <main id="main">
+    <!-- HOME -->
+    <section class="view active" id="view-home">
+      <div id="budgetBanner" style="display:none"></div>
+      <div class="card hero" id="hero">
+        <canvas id="airflow"></canvas>
+        <div class="hero-top">
+          <div>
+            <div class="hero-status" id="heroStatus">—</div>
+            <div class="hero-mode" id="heroMode">—</div>
+          </div>
+          <button class="power" id="powerBtn"><svg><use href="#i-power"/></svg></button>
+        </div>
+        <div class="temp-block">
+          <div class="temp-row">
+            <button class="temp-btn" id="tMinus" title="1° cooler"><svg><use href="#i-minus"/></svg></button>
+            <div class="big-temp" id="bigTemp">--<span class="deg">°</span></div>
+            <button class="temp-btn" id="tPlus" title="1° warmer"><svg><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="temp-sub" id="tempSub"></div>
+          <div class="set-line" id="setLine"></div>
+        </div>
+        <div class="timer-block">
+          <div class="timer-row">
+            <button class="timer-bin" id="timerBin" title="Clear timer"><svg><use href="#i-trash"/></svg></button>
+            <button class="timer-read" id="timerRead" title="Customise timer">
+              <span class="lbl" id="timerLabel">Off in</span>
+              <span class="v" id="timerVal">—</span>
+              <span class="u" id="timerUnit">min</span>
+            </button>
+            <div class="stepper timer-step">
+              <button id="timerMinus"><svg><use href="#i-minus"/></svg></button>
+              <button id="timerPlus"><svg><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+          <div class="timer-chips" id="timerChips">
+            <button class="chip" data-add="15">+15</button>
+            <button class="chip" data-add="30">+30</button>
+            <button class="chip" data-add="45">+45</button>
+            <button class="chip" data-add="60">+60</button>
+          </div>
+        </div>
+        <div class="hero-controls">
+          <div class="auto-targets" id="autoTargets" style="display:none">
+            <div class="card">
+              <span class="lbl"><svg style="color:#38bdf8"><use href="#i-cool"/></svg>Cool to</span>
+              <div class="stepper" data-act="autoCool"><button data-d="-1"><svg><use href="#i-minus"/></svg></button><span class="val">--</span><button data-d="1"><svg><use href="#i-plus"/></svg></button></div>
+            </div>
+            <div class="card">
+              <span class="lbl"><svg style="color:#fb923c"><use href="#i-heat"/></svg>Heat to</span>
+              <div class="stepper" data-act="autoHeat"><button data-d="-1"><svg><use href="#i-minus"/></svg></button><span class="val">--</span><button data-d="1"><svg><use href="#i-plus"/></svg></button></div>
+            </div>
+          </div>
+          <div class="seg" id="modeSeg"><div class="thumb"></div></div>
+          <div class="seg flat" id="fanSeg"><div class="thumb"></div></div>
+        </div>
+        <div class="home-bottom" id="homeBottom"></div>
+      </div>
+    </section>
+
+    <!-- ZONES -->
+    <section class="view" id="view-zones">
+      <div id="roomList" style="margin-top:8px"></div>
+    </section>
+
+    <!-- ROUTINES (scenes + automations) -->
+    <section class="view" id="view-routines">
+      <div class="item-grid" id="routineGrid" style="margin-top:8px"></div>
+      <div class="section-title">Recent activity</div>
+      <div class="card" id="autoLog" style="padding:8px 16px"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="view" id="view-stats">
+      <div class="range-row" id="rangeRow" style="margin-top:8px"></div>
+      <div class="card cost-card" id="costCard"></div>
+      <div class="card cost-card" id="budgetCard"></div>
+      <div class="card cost-card" id="compareCard"></div>
+      <div class="card chart-card">
+        <div class="chart-title">Temperature</div>
+        <canvas id="chart"></canvas>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">Room usage</div>
+        <canvas id="usageChart"></canvas>
+        <div class="legend" id="usageLegend"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">Mode & fan</div>
+        <canvas id="modeChart"></canvas>
+        <div class="chart-note">Solid = mode · dashed = fan speed</div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">Cost</div>
+        <canvas id="costChart"></canvas>
+        <div class="chart-note" id="costNote"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">Runtime</div>
+        <canvas id="runChart"></canvas>
+        <div class="chart-note">Share of time the system was on</div>
+      </div>
+      <div class="section-title">Room analytics</div>
+      <div class="analytics-grid" id="analyticsGrid"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div style="margin:8px 4px 14px">
+        <div style="font-size:22px;font-weight:750;letter-spacing:-.02em">Settings</div>
+      </div>
+      <div class="card" id="settingsCard" style="padding:6px 16px"></div>
+      <div class="section-title">System</div>
+      <div class="card" id="sysCard" style="padding:6px 16px"></div>
+      <div class="section-title">Connection</div>
+      <div class="card" id="connCard" style="padding:6px 16px"></div>
+      <div class="section-title">Install on your iPhone</div>
+      <div class="card">
+        <ol class="steps">
+          <li>Open this page in <b>Safari</b> (not Chrome).</li>
+          <li>Tap the <b>Share</b> button <svg style="width:14px;height:14px;vertical-align:-2px"><use href="#i-share"/></svg> in the toolbar.</li>
+          <li>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>
+          <li>BetterAir now launches full-screen like a native app.</li>
+        </ol>
+        <div style="font-size:11.5px;color:var(--text3);line-height:1.5;margin-top:6px">Tip: full offline caching (service worker) needs HTTPS or localhost. Over plain http:// the app still installs and works — it just reloads from the tablet each launch.</div>
+      </div>
+      <div class="section-title">About</div>
+      <div class="card" style="font-size:13px;color:var(--text2);line-height:1.6">
+        <b style="color:var(--text)">BetterAir</b> — a local-first replacement interface for Advantage Air MyPlace / MyAir5.
+        Everything runs on your tablet: no cloud, no accounts, no internet required.
+      </div>
+    </section>
+  </main>
+
+  <nav id="tabbar">
+    <button class="tab active" data-view="home"><svg><use href="#i-wind"/></svg>Home</button>
+    <button class="tab" data-view="zones"><svg><use href="#i-grid"/></svg>Rooms</button>
+    <button class="tab" data-view="routines"><svg><use href="#i-wand"/></svg>Routines</button>
+    <button class="tab" data-view="stats"><svg><use href="#i-chart"/></svg>Insights</button>
+  </nav>
+</div>
+
+<div id="overlay"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <div class="sheet-title" id="sheetTitle"></div>
+    <button class="icon-btn" id="sheetClose"><svg><use href="#i-x"/></svg></button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================= CORE ============================= */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const AC = "ac1";
+const S = {
+  state: null, presets: { presets: {} }, autos: {}, autoLog: [],
+  settings: { config: {}, ui: { zones: {} } },
+  history: [], analytics: null, cost: null, date: null, view: "home", range: 24,
+  legendOff: {}, usageOff: {}, interacting: false, slideDrag: false, lastView: "home", offlineBypass: false,
+};
+const MODES = {
+  cool: { label: "Cool", icon: "i-cool", color: "#38bdf8" },
+  heat: { label: "Heat", icon: "i-heat", color: "#fb923c" },
+  vent: { label: "Vent", icon: "i-vent", color: "#4ade80" },
+  dry:  { label: "Dry",  icon: "i-dry",  color: "#2dd4bf" },
+  auto: { label: "Auto", icon: "i-auto", color: "#a78bfa" },
+};
+const FANS = { low: "Low", medium: "Med", high: "High", autoAA: "Auto" };
+const ZONE_COLORS = ["#38bdf8","#a78bfa","#f472b6","#fb923c","#fbbf24","#4ade80","#2dd4bf","#f87171","#94a3b8"];
+const ac = () => (S.state && S.state.data && S.state.data.aircons && S.state.data.aircons[AC]) || null;
+const info = () => (ac() && ac().info) || {};
+const zones = () => (ac() && ac().zones) || {};
+const zoneIds = () => Object.keys(zones()).sort((a,b)=>zones()[a].number-zones()[b].number);
+const zName = id => (zones()[id]||{}).name || id;
+const zColor = id => (S.settings.ui.zones[id]||{}).color || ZONE_COLORS[((zones()[id]||{}).number||1)-1 % ZONE_COLORS.length] || ZONE_COLORS[0];
+const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms||8); } catch(e){} };
+const fmtT = t => (t==null||t===0) ? null : Number(t).toFixed(1);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const icon = (id,style) => `<svg${style?` style="${style}"`:""}><use href="#${id}"/></svg>`;
+
+async function api(path, method, body) {
+  const opt = { method: method||"GET", headers: { "Content-Type": "application/json" } };
+  if (body !== undefined) opt.body = JSON.stringify(body);
+  const r = await fetch(path, opt);
+  if (!r.ok) throw new Error(`${r.status}`);
+  return r.json();
+}
+function deepMerge(dst, src) {
+  for (const k in src) {
+    if (src[k] && typeof src[k]==="object" && !Array.isArray(src[k]) && dst[k] && typeof dst[k]==="object") deepMerge(dst[k], src[k]);
+    else dst[k] = src[k];
+  }
+  return dst;
+}
+async function set(payload, quiet) {
+  if (S.state && S.state.data) { deepMerge(S.state.data, { aircons: payload }); renderAll(); }
+  haptic();
+  try {
+    const r = await api("/api/set", "POST", { payload });
+    if (!r.ok && !quiet) toast("Controller didn't accept the change", "i-info");
+  } catch(e) { if (!quiet) toast("Connection lost — retrying", "i-info"); }
+}
+function setAccent(color) {
+  document.documentElement.style.setProperty("--accent", color);
+  document.documentElement.style.setProperty("--accent-soft", color + "24");
+}
+function toast(msg, ic) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = icon(ic||"i-check") + `<span>${esc(msg)}</span>`;
+  $("#toasts").appendChild(t);
+  setTimeout(()=>{ t.classList.add("out"); setTimeout(()=>t.remove(), 380); }, 2600);
+}
+
+/* ============================= SHEET ============================= */
+let sheetOnClose = null;
+function openSheet(title, html, onMount, onClose) {
+  $("#sheetTitle").textContent = title;
+  const body = $("#sheetBody");
+  body.innerHTML = html;
+  body.scrollTop = 0;
+  $("#overlay").classList.add("open");
+  $("#sheet").classList.add("open");
+  sheetOnClose = onClose || null;
+  if (onMount) onMount(body);
+  return body;
+}
+function closeSheet() {
+  $("#overlay").classList.remove("open");
+  $("#sheet").classList.remove("open");
+  if (sheetOnClose) { const f = sheetOnClose; sheetOnClose = null; f(); }
+}
+$("#overlay").addEventListener("click", closeSheet);
+$("#sheetClose").addEventListener("click", closeSheet);
+
+/* ============================= CUSTOM INPUTS ============================= */
+/* Replace native <select> / number-spinners with styled components while keeping
+   the hidden native element as the source of truth, so all existing .value reads
+   and .onchange handlers keep working unchanged. */
+function fire(el, type){ el.dispatchEvent(new Event(type, {bubbles:true})); }
+function clampStep(v, inp){
+  const step = parseFloat(inp.step)||1;
+  const dec = (String(inp.step).split(".")[1]||"").length;
+  let x = Math.round(v/step)*step;
+  if(inp.min!=="") x = Math.max(parseFloat(inp.min), x);
+  if(inp.max!=="") x = Math.min(parseFloat(inp.max), x);
+  return dec ? x.toFixed(dec) : String(Math.round(x));
+}
+function enhanceNumber(inp){
+  if(inp.dataset.enhanced || inp.hasAttribute("data-plain")) return;
+  inp.dataset.enhanced="1";
+  const step = parseFloat(inp.step)||1;
+  const wrap=document.createElement("div"); wrap.className="nstepper";
+  wrap.innerHTML=`<button type="button" class="ns-btn" data-d="-1">${icon("i-minus")}</button>
+    <input class="ns-val" type="text" inputmode="decimal" value="${esc(inp.value)}">
+    <button type="button" class="ns-btn" data-d="1">${icon("i-plus")}</button>`;
+  inp.style.display="none";
+  inp.parentNode.insertBefore(wrap, inp.nextSibling);
+  const val=wrap.querySelector(".ns-val");
+  val.addEventListener("change",()=>{ inp.value=val.value; fire(inp,"change"); });
+  wrap.querySelectorAll(".ns-btn").forEach(b=>b.addEventListener("click",()=>{
+    const cur=parseFloat(inp.value); const base=isNaN(cur)?0:cur;
+    inp.value=clampStep(base+Number(b.dataset.d)*step, inp);
+    val.value=inp.value; fire(inp,"input"); fire(inp,"change"); haptic(4);
+  }));
+}
+let csMenu=null, csClose=null;
+function closeCsMenu(){
+  if(csMenu){ csMenu.remove(); csMenu=null; }
+  if(csClose){ csClose(); csClose=null; }
+  $$(".cselect.open").forEach(x=>x.classList.remove("open"));
+}
+function enhanceSelect(sel){
+  if(sel.dataset.enhanced) return;
+  sel.dataset.enhanced="1";
+  const cs=getComputedStyle(sel);
+  const wrap=document.createElement("div"); wrap.className="cselect";
+  if(sel.closest(".field")||sel.closest(".cost-card")){ wrap.style.width="100%"; wrap.style.marginTop=cs.marginTop; }
+  else {
+    if(cs.flexGrow!=="0"){ wrap.style.flex=cs.flex; }
+    else { wrap.style.width=sel.style.width||cs.width; }
+    wrap.style.minWidth=cs.minWidth; wrap.style.maxWidth=cs.maxWidth; wrap.style.margin=cs.margin;
+  }
+  const btn=document.createElement("button"); btn.type="button"; btn.className="cselect-btn";
+  btn.innerHTML=`<span class="lbl"></span>${icon("i-chev")}`;
+  wrap.appendChild(btn);
+  sel.style.display="none";
+  sel.parentNode.insertBefore(wrap, sel.nextSibling);
+  const paint=()=>{ const o=sel.options[sel.selectedIndex]; btn.querySelector(".lbl").textContent=o?o.textContent:""; };
+  paint();
+  sel.addEventListener("change",paint);
+  btn.addEventListener("click",e=>{
+    e.stopPropagation();
+    if(wrap.classList.contains("open")){ closeCsMenu(); return; }
+    closeCsMenu();
+    wrap.classList.add("open");
+    const menu=document.createElement("div"); menu.className="cselect-menu";
+    [...sel.options].forEach(o=>{
+      const on=o.value===sel.value;
+      const ob=document.createElement("button"); ob.type="button"; ob.className="cselect-opt"+(on?" on":"");
+      ob.innerHTML=`<span>${esc(o.textContent)}</span>${on?icon("i-check"):""}`;
+      ob.addEventListener("click",ev=>{
+        ev.stopPropagation();
+        sel.value=o.value; paint(); closeCsMenu(); fire(sel,"change"); haptic(4);
+      });
+      menu.appendChild(ob);
+    });
+    document.body.appendChild(menu);
+    const r=btn.getBoundingClientRect();
+    menu.style.minWidth=Math.max(r.width,180)+"px";
+    const mh=menu.offsetHeight, mw=menu.offsetWidth;
+    menu.style.left=Math.min(Math.max(8,r.left), window.innerWidth-mw-8)+"px";
+    let top=r.bottom+6;
+    if(top+mh>window.innerHeight-8) top=Math.max(8, r.top-mh-6);
+    menu.style.top=top+"px";
+    csMenu=menu;
+    const onDoc=ev=>{ if(!menu.contains(ev.target)&&!btn.contains(ev.target)) closeCsMenu(); };
+    const onScroll=()=>closeCsMenu();
+    const onKey=ev=>{ if(ev.key==="Escape") closeCsMenu(); };
+    setTimeout(()=>{ document.addEventListener("pointerdown",onDoc); window.addEventListener("scroll",onScroll,true); document.addEventListener("keydown",onKey); },0);
+    csClose=()=>{ document.removeEventListener("pointerdown",onDoc); window.removeEventListener("scroll",onScroll,true); document.removeEventListener("keydown",onKey); };
+  });
+}
+function enhanceRoot(root){
+  if(root.nodeType!==1) return;
+  if(root.matches("select")) enhanceSelect(root);
+  if(root.matches("input[type=number]")) enhanceNumber(root);
+  root.querySelectorAll("select").forEach(enhanceSelect);
+  root.querySelectorAll("input[type=number]").forEach(enhanceNumber);
+}
+new MutationObserver(muts=>{ for(const m of muts) for(const n of m.addedNodes) enhanceRoot(n); })
+  .observe(document.body,{childList:true,subtree:true});
+
+/* custom date picker (replaces native date input) */
+function openDatePicker(){
+  let view = S.date ? new Date(S.date+"T12:00:00") : new Date();
+  const body = openSheet("Pick a day", `<div id="calWrap"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn block" id="calToday">Today</button>
+      <button class="btn block" id="calClear">Clear</button>
+    </div>`);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const paint = () => {
+    const y=view.getFullYear(), m=view.getMonth();
+    const first=new Date(y,m,1), start=(first.getDay()+6)%7, days=new Date(y,m+1,0).getDate();
+    const todayIso=iso(new Date());
+    let cells="";
+    for(let i=0;i<start;i++) cells+=`<div class="cal-day empty"></div>`;
+    for(let d=1;d<=days;d++){
+      const dt=new Date(y,m,d), di=iso(dt);
+      const cls=["cal-day", di===S.date?"on":"", di===todayIso?"today":"", dt>new Date()?"dim":""].join(" ");
+      cells+=`<button class="${cls}" data-d="${di}">${d}</button>`;
+    }
+    body.querySelector("#calWrap").innerHTML=`
+      <div class="cal-head">
+        <button class="cal-nav" id="calPrev">${icon("i-chev-l")}</button>
+        <div class="mo">${view.toLocaleDateString([],{month:"long",year:"numeric"})}</div>
+        <button class="cal-nav" id="calNext">${icon("i-chev-r")}</button>
+      </div>
+      <div class="cal-grid">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<div class="cal-dow">${d}</div>`).join("")}${cells}</div>`;
+    body.querySelector("#calPrev").onclick=()=>{ view=new Date(y,m-1,1); paint(); };
+    body.querySelector("#calNext").onclick=()=>{ view=new Date(y,m+1,1); paint(); };
+    body.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ S.date=b.dataset.d; closeSheet(); loadStats(); });
+  };
+  body.querySelector("#calToday").onclick=()=>{ S.date=iso(new Date()); closeSheet(); loadStats(); };
+  body.querySelector("#calClear").onclick=()=>{ S.date=null; closeSheet(); loadStats(); };
+  paint();
+}
+
+/* ============================= THEME / TABS ============================= */
+function localThemePref() { try { return localStorage.getItem("ba-theme-pref") || "auto"; } catch(e) { return "auto"; } }
+function resolveTheme() {
+  const s = localThemePref();
+  if (s === "auto") { const h = new Date().getHours(); return (h >= 22 || h < 4) ? "dark" : "light"; }
+  return s;
+}
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('meta[name=theme-color]').content = t === "light" ? "#f3f5fa" : "#070b14";
+  $('meta[name=apple-mobile-web-app-status-bar-style]').content = t === "light" ? "default" : "black-translucent";
+  $("#themeBtn").innerHTML = icon(t === "light" ? "i-sun" : "i-moon");
+}
+setInterval(() => { const t = resolveTheme(); if (document.documentElement.dataset.theme !== t) applyTheme(t); }, 30000);
+$("#themeBtn").addEventListener("click", () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("ba-theme-pref", t); } catch(e){}
+  applyTheme(t);
+  haptic();
+});
+function switchView(v) {
+  S.view = v;
+  $$(".view").forEach(el => el.classList.toggle("active", el.id === "view-"+v));
+  $$(".tab").forEach(el => el.classList.toggle("active", el.dataset.view === v));
+  $("#main").classList.toggle("lock", v === "home" || v === "zones");
+  $("#main").scrollTop = 0;
+  if (v === "zones") renderRooms();
+  if (v === "routines") renderRoutines();
+  if (v === "stats") loadStats();
+  if (v === "settings") renderSettings();
+  if (v === "home") {
+    // re-render now that the view is visible: segment thumbs measured while
+    // hidden are 0-width, which made the active mode highlight lag behind
+    if (S.state) renderHome();
+    requestAnimationFrame(() => { sizeAirflow(); if (S.state) renderHome(); });
+  }
+  haptic(5);
+}
+$$(".tab").forEach(t => t.addEventListener("click", () => switchView(t.dataset.view)));
+$("#settingsBtn").addEventListener("click", () => {
+  if (S.view === "settings") switchView(S.lastView || "home");
+  else { S.lastView = S.view; switchView("settings"); }
+});
+
+/* ============================= LIVE FEED ============================= */
+let ws = null, wsRetry = 0, pollTimer = null;
+function connectWS() {
+  try { ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws"); }
+  catch(e) { scheduleReconnect(); return; }
+  ws.onopen = () => { wsRetry = 0; if (pollTimer){clearInterval(pollTimer);pollTimer=null;} };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+    if (m.type === "state") { S.state = m.payload; renderAll(); }
+    else if (m.type === "presets") { S.presets = m.payload; if (S.view==="routines") renderRoutines(); renderHomeBottom(); }
+    else if (m.type === "automations") { S.autos = m.payload; if (S.view==="routines") renderRoutines(); }
+    else if (m.type === "settings") { S.settings = m.payload; renderAll(); }
+    else if (m.type === "budget") { S.budget = m.payload; renderBudgetBanner(); }
+    else if (m.type === "update") { if (m.payload.restarting) toast("BetterAir updated — restarting…", "i-refresh"); if (S.view==="settings") loadUpdateStatus(); }
+    else if (m.type === "automation") { toast(`Automation ran: ${m.payload.name}`, "i-bolt"); if (S.view==="routines") loadAutoLog(); }
+    else if (m.type === "roomtimer") {
+      const e = m.payload;
+      const msg = e.event==="handoff" ? `${e.name} timer ended — main room passed on`
+        : e.event==="off" ? `${e.name} timer ended — no rooms left, AC off`
+        : `${e.name} timer ended — room closed`;
+      toast(msg, "i-timer");
+    }
+  };
+  ws.onclose = () => { scheduleReconnect(); startFallbackPoll(); };
+  ws.onerror = () => { try{ws.close();}catch(e){} };
+}
+function scheduleReconnect() { setTimeout(connectWS, Math.min(1000*2**wsRetry++, 15000)); }
+function startFallbackPoll() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async ()=>{
+    if (ws && ws.readyState === 1) { clearInterval(pollTimer); pollTimer=null; return; }
+    try { S.state = await api("/api/state"); renderAll(); } catch(e){}
+  }, 5000);
+}
+setInterval(()=>{ if (ws && ws.readyState===1) ws.send("ping"); }, 25000);
+
+/* ============================= BOOT / CONNECT ============================= */
+let bootVisible = true, bootTimer = null;
+function showBoot(msg) {
+  bootVisible = true;
+  $("#boot").classList.remove("hide");
+  $("#bootManual").style.display = "none";
+  $("#bootSpin").style.display = "";
+  $("#bootStatus").textContent = msg || "Connecting to your Advantage Air system…";
+  $("#bootErr").textContent = "";
+  clearTimeout(bootTimer);
+  bootTimer = setTimeout(() => {
+    if (!bootVisible) return;
+    $("#bootManual").style.display = "";
+    $("#bootSpin").style.display = "none";
+    $("#bootStatus").textContent = "Still can't reach the controller.";
+  }, 10000);
+}
+function hideBoot() {
+  if (!bootVisible) return;
+  bootVisible = false;
+  clearTimeout(bootTimer);
+  $("#boot").classList.add("hide");
+  maybeGeolocate(false);
+}
+$("#bootConnect").addEventListener("click", async () => {
+  const ip = $("#bootIp").value.trim();
+  if (!ip) return;
+  $("#bootErr").textContent = "";
+  $("#bootStatus").textContent = `Trying ${ip}…`;
+  try {
+    const r = await api("/api/connect", "POST", { ip });
+    if (!r.ok) $("#bootErr").textContent = `No controller responded at ${ip}:2025 — double-check the address.`;
+  } catch(e) { $("#bootErr").textContent = "Couldn't reach the BetterAir server."; }
+});
+$("#bootRetry").addEventListener("click", () => {
+  showBoot("Searching your network for the controller…");
+  api("/api/discover", "POST").catch(()=>{});
+});
+$("#bootAnyway").addEventListener("click", () => {
+  S.offlineBypass = true;
+  hideBoot();
+  toast("Offline mode — controls can't reach the controller", "i-info");
+  renderAll();
+});
+async function maybeGeolocate(force) {
+  const cfg = S.settings.config || {};
+  if (!force && (cfg.locTried || cfg.lat != null)) return;   // Brisbane default stays until user taps Auto
+  if (!force) {
+    S.settings.config.locTried = true;
+    api("/api/settings","POST",{config:{locTried:true}}).catch(()=>{});
+  }
+  const save = async (lat, lon, source, place) => {
+    await api("/api/settings","POST",{config:{lat,lon,locSource:source,locPlace:place||""}}).catch(()=>{});
+    S.settings.config = Object.assign({}, S.settings.config, {lat,lon,locSource:source});
+    if (S.view === "settings") renderSettings();
+    toast("Location saved — sunrise/sunset ready", "i-sun");
+  };
+  const viaIp = async () => {
+    const r = await api("/api/geolocate").catch(()=>null);
+    if (r && r.ok) save(r.lat, r.lon, "ip", r.place);
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      p => save(p.coords.latitude, p.coords.longitude, "device"),
+      viaIp, { timeout: 8000, maximumAge: 600000 });
+  } else viaIp();
+}
+
+/* ============================= RENDER DISPATCH ============================= */
+function renderAll() {
+  if (!S.state) return;
+  const st = S.state;
+  if (st.serverTime) S.serverOffset = st.serverTime - Date.now()/1000;
+  // self-healing updates: if the server's frontend build changed, reload once
+  if (st.build) {
+    if (S.build && S.build !== st.build && !sessionStorage.getItem("baReloaded")) {
+      sessionStorage.setItem("baReloaded", "1");
+      location.reload();
+      return;
+    }
+    S.build = st.build;
+    sessionStorage.removeItem("baReloaded");
+  }
+  const name = (S.settings.config || {}).homeName || "MyHome";
+  $("#homeTitle").textContent = name;
+  $("#bootTitle").textContent = name;
+  const dot = $("#hdrDot");
+  dot.style.display = (!st.connected || st.demo) ? "" : "none";
+  dot.style.background = st.demo ? "var(--warn)" : "var(--danger)";
+  dot.title = st.demo ? "Demo mode" : "Offline";
+  const live = st.connected && st.data && st.data.aircons && Object.keys(st.data.aircons).length;
+  if (live) { S.offlineBypass = false; hideBoot(); }
+  else if (!bootVisible && !S.offlineBypass) showBoot(st.discovering ? "Searching your network for the controller…" : "Reconnecting to your Advantage Air system…");
+  else if (bootVisible && $("#bootManual").style.display === "none")
+    $("#bootStatus").textContent = st.discovering ? "Searching your network for the controller…" : `Connecting to ${st.deviceIp || "the controller"}…`;
+  const i = info();
+  const mode = MODES[i.mode] || MODES.cool;
+  setAccent(i.state === "on" ? mode.color : "#8b93a7");
+  renderHome();
+  renderBudgetBanner();
+  if (S.view === "zones" && !S.interacting) renderRooms();
+  if (S.view === "settings") renderSettings();
+}
+
+/* ============================= HOME ============================= */
+const TMIN = 16, TMAX = 32;
+let dispVal = null, tweenRaf = null;
+function mainZoneId() {
+  const i = info(), z = zones();
+  return Object.keys(z).find(id => z[id].number === i.myZone && z[id].type !== 0) || null;
+}
+function mainTarget() {
+  const mz = mainZoneId();
+  return Number(mz ? zones()[mz].setTemp : info().setTemp) || 24;
+}
+function setMainTemp(v) {
+  // In MyZone mode the controller follows the myZone's setTemp; keep both in sync.
+  const mz = mainZoneId();
+  const payload = { [AC]: { info: { setTemp: v } } };
+  if (mz) payload[AC].zones = { [mz]: { setTemp: v } };
+  set(payload);
+}
+function tweenBig(target, decimals) {
+  // instant update — no animation on temperature changes
+  dispVal = target;
+  $("#bigTemp").innerHTML = target.toFixed(decimals) + '<span class="deg">°</span>';
+}
+$("#tMinus").addEventListener("click", () => setMainTemp(Math.max(TMIN, mainTarget() - 1)));
+$("#tPlus").addEventListener("click", () => setMainTemp(Math.min(TMAX, mainTarget() + 1)));
+/* unified timer: one control, follows system state */
+function timerKey() { return info().state === "on" ? "countDownToOff" : "countDownToOn"; }
+function timerMinutes() { return Math.round(Number(info()[timerKey()]) || 0); }
+function setTimer(v) { set({ [AC]: { info: { [timerKey()]: Math.max(0, Math.min(720, v)) } } }); }
+$("#timerBin").addEventListener("click", () => { setTimer(0); toast("Timer cleared", "i-trash"); });
+$("#timerMinus").addEventListener("click", () => setTimer(timerMinutes() - 1));
+$("#timerPlus").addEventListener("click", () => setTimer(timerMinutes() + 1));
+$$("#timerChips .chip").forEach(c => c.addEventListener("click", () => setTimer(timerMinutes() + Number(c.dataset.add))));
+$("#timerRead").addEventListener("click", () => {
+  const key = timerKey();
+  timerSheet(key, key === "countDownToOff" ? "Sleep timer" : "Start timer",
+    key === "countDownToOff" ? "System turns off after" : "System turns on after", timerMinutes());
+});
+function renderTimer() {
+  const m = timerMinutes();
+  $("#timerLabel").textContent = info().state === "on" ? "Off in" : "On in";
+  if (m >= 60) {
+    $("#timerVal").textContent = fmtDur(m);
+    $("#timerUnit").style.display = "none";
+  } else {
+    $("#timerVal").textContent = m > 0 ? m : "—";
+    $("#timerUnit").style.display = m > 0 ? "" : "none";
+  }
+  $("#timerRead").classList.toggle("none", m === 0);
+}
+function buildSegs() {
+  const ms = $("#modeSeg");
+  ms.innerHTML = '<div class="thumb"></div>' + ["cool","heat","vent","dry"].map(k => {
+    const m = MODES[k];
+    return `<button data-mode="${k}">${icon(m.icon)}${m.label}</button>`;
+  }).join("");
+  ms.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    const patch = { mode: b.dataset.mode };
+    if (info().state !== "on") patch.state = "on";
+    set({ [AC]: { info: patch } });
+  }));
+  const fs = $("#fanSeg");
+  fs.innerHTML = '<div class="thumb"></div>' + Object.entries(FANS).map(([k,l]) =>
+    `<button data-fan="${k}">${l}</button>`).join("");
+  fs.querySelectorAll("button").forEach(b => b.addEventListener("click", () =>
+    set({ [AC]: { info: { fan: b.dataset.fan } } })));
+}
+function segThumb(seg, btn) {
+  const th = seg.querySelector(".thumb");
+  if (!seg.offsetWidth) return;   // hidden view: offsets are 0 — don't clobber the thumb
+  if (!btn) { th.style.opacity = 0; return; }
+  th.style.opacity = .92;
+  th.style.left = btn.offsetLeft + "px";
+  th.style.width = btn.offsetWidth + "px";
+}
+function renderHome() {
+  const i = info(), z = zones();
+  const on = i.state === "on";
+  const mode = MODES[i.mode] || MODES.cool;
+  const ids = Object.keys(z);
+  if (!ids.length) {
+    // offline / no controller yet
+    $("#heroStatus").textContent = "Offline · controller unreachable";
+    $("#heroMode").textContent = "—";
+    $("#heroMode").style.color = "var(--text2)";
+    $("#powerBtn").classList.remove("on");
+    cancelAnimationFrame(tweenRaf); dispVal = null;
+    $("#bigTemp").innerHTML = '--<span class="deg">°</span>';
+    $("#tempSub").innerHTML = "Waiting for the controller…";
+    $("#setLine").innerHTML = "";
+    $(".timer-block").style.display = "none";
+    $("#autoTargets").style.display = "none";
+    $("#homeBottom").innerHTML = `<div class="qb-row">
+      <button class="qb" id="qReconnect">${icon("i-refresh")}Reconnect</button>
+      <button class="qb" id="qSettings">${icon("i-gear")}Settings</button></div>`;
+    $("#qReconnect").onclick = () => {
+      S.offlineBypass = false;
+      showBoot("Reconnecting to your Advantage Air system…");
+      api("/api/discover", "POST").catch(()=>{});
+    };
+    $("#qSettings").onclick = () => { S.lastView = S.view; switchView("settings"); };
+    return;
+  }
+  $(".timer-block").style.display = "";
+  const openN = ids.filter(k => z[k].state === "open").length;
+  $("#heroStatus").textContent = on ? `${openN} of ${ids.length} rooms open` : "System off";
+  $("#heroMode").textContent = on ? mode.label + (i.mode === "auto" && i.myAutoModeCurrentSetMode ? ` · ${MODES[i.myAutoModeCurrentSetMode]?.label || ""}` : "") : "Standby";
+  $("#heroMode").style.color = on ? mode.color : "var(--text2)";
+  $("#powerBtn").classList.toggle("on", on);
+  // temperature sources: main room sensor, else house average, else set temp
+  const mz = mainZoneId();
+  const myZ = mz ? z[mz] : Object.values(z).find(zz => zz.number === i.myZone);
+  const sensorTemps = ids.map(k => z[k]).filter(zz => zz.type !== 0 && zz.measuredTemp > 0).map(zz => zz.measuredTemp);
+  const avg = sensorTemps.length ? sensorTemps.reduce((a, b) => a + b, 0) / sensorTemps.length : null;
+  const showAvg = !!(S.settings.ui || {}).showAverage;
+  const mainMeasured = myZ && myZ.type !== 0 && myZ.measuredTemp > 0 ? myZ.measuredTemp : null;
+  const current = showAvg ? (avg != null ? avg : mainMeasured) : (mainMeasured != null ? mainMeasured : avg);
+  const setT = mainTarget();
+  const star = icon("i-star-f", "width:12px;height:12px;color:var(--warn)");
+  if (on) {
+    tweenBig(setT, 0);
+    $("#tempSub").innerHTML = current != null
+      ? (showAvg || !myZ ? `${star} House average <b>${Number(current).toFixed(1)}°</b>` : `${star} <b>${esc(myZ.name)}</b> ${Number(current).toFixed(1)}°`)
+      : "No room sensors";
+    $("#setLine").innerHTML = (showAvg && myZ) ? `Main room · <b>${esc(myZ.name)}</b>`
+      : (!myZ ? (sensorTemps.length ? "No main room set" : "No room sensors · airflow zones only") : "");
+  } else {
+    if (current != null) { tweenBig(current, 1); $("#setLine").innerHTML = `Set temperature: <b>${setT}°</b>`; }
+    else { tweenBig(setT, 0); $("#setLine").innerHTML = ""; }
+    $("#tempSub").innerHTML = myZ ? `${star} Main room · <b>${esc(myZ.name)}</b>`
+      : (sensorTemps.length ? `${star} House average` : "No main room · airflow zones only");
+  }
+  // auto targets / stepper visibility + unified timer
+  const auto = i.mode === "auto";
+  $("#autoTargets").style.display = auto ? "flex" : "none";
+  $("#tMinus").style.visibility = auto ? "hidden" : "";
+  $("#tPlus").style.visibility = auto ? "hidden" : "";
+  if (auto) {
+    $('[data-act="autoCool"] .val').textContent = (i.myAutoCoolTargetTemp ?? "--") + "°";
+    $('[data-act="autoHeat"] .val').textContent = (i.myAutoHeatTargetTemp ?? "--") + "°";
+    if (current != null) tweenBig(current, 1);
+    $("#setLine").innerHTML = `Auto · cool ${i.myAutoCoolTargetTemp ?? "--"}° / heat ${i.myAutoHeatTargetTemp ?? "--"}°`;
+  }
+  renderTimer();
+  // segments
+  const ms = $("#modeSeg");
+  ms.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.mode === i.mode));
+  segThumb(ms, ms.querySelector(`button[data-mode="${i.mode}"]`));
+  const fs = $("#fanSeg");
+  fs.querySelectorAll("button").forEach(b => {
+    b.style.display = (b.dataset.fan === "autoAA" && !i.aaAutoFanModeEnabled) ? "none" : "";
+    b.classList.toggle("on", b.dataset.fan === i.fan);
+  });
+  segThumb(fs, fs.querySelector(`button[data-fan="${i.fan}"]`));
+  // bottom: custom quick buttons + pinned scenes
+  renderHomeBottom();
+}
+function localScenes() {
+  try { return JSON.parse(localStorage.getItem("ba-local-scenes") || "{}"); } catch(e) { return {}; }
+}
+function saveLocalScenes(o) { try { localStorage.setItem("ba-local-scenes", JSON.stringify(o)); } catch(e){} }
+function allScenes() {
+  return [...Object.values(S.presets.presets || {}).filter(p => !p.quick), ...Object.values(localScenes())];
+}
+function sceneEffectivePayload(p) {
+  const payload = JSON.parse(JSON.stringify(p.payload || {}));
+  const dur = Number(p.duration) || 0;
+  if (dur > 0) for (const ac of Object.values(payload))
+    if (ac && ac.info && ac.info.state === "on") ac.info.countDownToOff = dur;
+  return payload;
+}
+function applyRoutinePayload(p) {
+  haptic(12);
+  const payload = sceneEffectivePayload(p);
+  if (S.state && S.state.data) { deepMerge(S.state.data, { aircons: payload }); renderAll(); }
+  if (p.local) { set(payload, true); }
+  else api(`/api/presets/${p.id}/apply`, "POST").catch(()=>{});
+  toast(`“${p.name}” applied`, "i-wand");
+}
+function renderHomeBottom() {
+  const pinned = allScenes().filter(p => p.pinHome);
+  const el = $("#homeBottom");
+  el.innerHTML = pinned.length ? `<div class="qb-row">${pinned.map(p =>
+    `<button class="qb" data-pin="${p.id}"><span class="e">${esc(p.emoji || "✨")}</span><span class="qb-nm">${esc(p.name)}</span></button>`).join("")}</div>` : "";
+  el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => {
+    const p = allScenes().find(x => x.id === b.dataset.pin); if (p) applyRoutinePayload(p);
+  });
+}
+function renderBudgetBanner() {
+  const b = S.budget;
+  const el = $("#budgetBanner");
+  if (!b || !b.daily || b.stage < 1) { el.style.display = "none"; return; }
+  el.style.display = "flex";
+  el.classList.toggle("crit", b.stage >= 2);
+  const msg = b.stage >= 3 ? "Daily budget well exceeded — system switched off"
+    : b.stage >= 2 ? "Daily budget exceeded — fan restricted to Low"
+    : "Daily budget exceeded";
+  el.innerHTML = `${icon("i-info")}<span>${msg} · $${b.spent.toFixed(2)} of $${b.daily.toFixed(2)}</span>`;
+}
+$("#powerBtn").addEventListener("click", () => set({ [AC]: { info: { state: info().state === "on" ? "off" : "on" } } }));
+$$(".auto-targets .stepper").forEach(st => {
+  st.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    const key = st.dataset.act === "autoCool" ? "myAutoCoolTargetTemp" : "myAutoHeatTargetTemp";
+    const cur = Number(info()[key]) || 22;
+    const v = Math.max(16, Math.min(32, cur + Number(b.dataset.d)));
+    set({ [AC]: { info: { [key]: v } } });
+  }));
+});
+
+/* ---- timer sheet (1-minute increments) ---- */
+function timerSheet(key, title, subtitle, current) {
+  const body = openSheet(title, `
+    <div style="font-size:13px;color:var(--text2);margin-bottom:14px">${subtitle}</div>
+    <div style="text-align:center;margin-bottom:6px">
+      <span id="timerVal" style="font-size:52px;font-weight:250;letter-spacing:-.03em">${current}</span>
+      <span style="font-size:16px;color:var(--text2)"> min</span>
+      <div id="timerHuman" style="font-size:12.5px;color:var(--text3);margin-top:2px"></div>
+    </div>
+    <input type="range" id="timerRange" min="0" max="480" step="1" value="${current}">
+    <div class="row" style="justify-content:center;margin:6px 0 14px">
+      <div class="stepper"><button id="tMinus">${icon("i-minus")}</button><span class="val" id="tStepVal">${current}m</span><button id="tPlus">${icon("i-plus")}</button></div>
+    </div>
+    <div class="row" style="flex-wrap:wrap;justify-content:center;margin-bottom:18px">
+      ${[0,15,30,60,120,240].map(v=>`<button class="chip tquick" data-v="${v}">${v===0?"Off":v>=60?(v/60)+"h":v+"m"}</button>`).join("")}
+    </div>
+    <button class="btn primary block" id="timerApply">${icon("i-check")}Set timer</button>`);
+  let val = current;
+  const range = body.querySelector("#timerRange");
+  const paint = () => {
+    body.querySelector("#timerVal").textContent = val;
+    body.querySelector("#tStepVal").textContent = val + "m";
+    range.value = val;
+    range.style.setProperty("--fill", (val/480*100)+"%");
+    const h = Math.floor(val/60), m = val%60;
+    body.querySelector("#timerHuman").textContent = val===0 ? "timer disabled" : (h?`${h}h `:"")+(m?`${m}min`:"");
+  };
+  range.addEventListener("input", () => { val = Number(range.value); paint(); });
+  body.querySelector("#tMinus").onclick = () => { val = Math.max(0,val-1); paint(); haptic(4); };
+  body.querySelector("#tPlus").onclick = () => { val = Math.min(480,val+1); paint(); haptic(4); };
+  body.querySelectorAll(".tquick").forEach(c => c.onclick = () => { val = Number(c.dataset.v); paint(); haptic(); });
+  body.querySelector("#timerApply").onclick = () => {
+    set({ [AC]: { info: { [key]: val } } });
+    toast(val ? `${title}: ${val} minutes` : `${title} cleared`, "i-timer");
+    closeSheet();
+  };
+  paint();
+}
+
+/* ---- airflow: drifting mode icons ---- */
+const PARTICLE_PATHS = {
+  cool: "M12 2v20M3.34 7l17.32 10M3.34 17L20.66 7M12 2l-2.2 2.2M12 2l2.2 2.2M12 22l-2.2-2.2M12 22l2.2-2.2M3.34 7l3 .8M3.34 7l.8 3M20.66 17l-3-.8M20.66 17l-.8-3M3.34 17l.8-3M3.34 17l3-.8M20.66 7l-.8 3M20.66 7l-3 .8",
+  heat: "M12 22c4.4 0 7-2.8 7-6.5 0-4-3-6-4.5-9.5-2 2-2.5 4-2.5 6C10.5 9 9 5.5 9 3c-3 2.5-4 6.5-4 9.5C5 19.2 7.6 22 12 22z",
+  dry: "M12 21a7 7 0 0 0 7-7c0-4-3.5-7.5-7-11-3.5 3.5-7 7-7 11a7 7 0 0 0 7 7z",
+  vent: "M14.2 12a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0M12 9.8c0-3.5-1.5-5.8-4-6.3 1-1 5.5-1.5 6.5 2 .6 2-1 4.3-2.5 4.3zM14.2 12c3.5 0 5.8-1.5 6.3-4 1 1 1.5 5.5-2 6.5-2 .6-4.3-1-4.3-2.5zM12 14.2c0 3.5 1.5 5.8 4 6.3-1 1-5.5 1.5-6.5-2-.6-2 1-4.3 2.5-4.3zM9.8 12c-3.5 0-5.8 1.5-6.3 4-1-1-1.5-5.5 2-6.5 2-.6 4.3 1 4.3 2.5z",
+  auto: "M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z",
+};
+const particleCache = {};
+function particlePath(mode) {
+  const d = PARTICLE_PATHS[mode] || PARTICLE_PATHS.cool;
+  if (!particleCache[d]) particleCache[d] = new Path2D(d);
+  return particleCache[d];
+}
+const airflow = { parts: [], alpha: 0, raf: null };
+function sizeAirflow() {
+  const cv = $("#airflow"), hero = $("#hero");
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  cv.width = hero.offsetWidth*dpr; cv.height = hero.offsetHeight*dpr;
+  cv.getContext("2d").setTransform(dpr,0,0,dpr,0,0);
+  if (!airflow.parts.length) {
+    for (let i=0;i<32;i++) airflow.parts.push({
+      x: Math.random()*hero.offsetWidth, y: Math.random()*hero.offsetHeight,
+      len: 26+Math.random()*40, v: .4+Math.random()*.9, ph: Math.random()*6.28,
+      a: .26+Math.random()*.3, size: 17+Math.random()*13, rot: (Math.random()-.5)*.6,
+    });
+  }
+}
+function airflowLoop(ts) {
+  airflow.raf = requestAnimationFrame(airflowLoop);
+  if (S.view !== "home" || document.hidden || !S.state) return;
+  const cv = $("#airflow"), ctx = cv.getContext("2d");
+  const hero = $("#hero"), W = hero.offsetWidth, H = hero.offsetHeight;
+  if (!W) return;
+  const i = info();
+  const target = i.state === "on" ? 1 : 0;
+  airflow.alpha += (target - airflow.alpha)*.04;
+  ctx.clearRect(0,0,W,H);
+  if (airflow.alpha < .02) return;
+  const zs = Object.values(zones());
+  const openRatio = zs.length ? zs.filter(z => z.state === "open").length / zs.length : 0;
+  const strength = 0.3 + 0.7 * openRatio;   // wind strength follows fan AND rooms open
+  const speed = ({ low:.55, medium:1, high:1.9, autoAA:1.2 }[i.fan] || 1) * strength;
+  const color = (MODES[i.mode]||MODES.cool).color;
+  const path = particlePath(i.mode);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const p of airflow.parts) {
+    p.x += p.v*speed*1.5;
+    if (p.x > W+p.len) { p.x = -p.len; p.y = Math.random()*H; }
+    const wob = Math.sin(ts/900 + p.ph)*6;
+    ctx.save();
+    ctx.translate(p.x, p.y+wob);
+    ctx.rotate(p.rot);
+    const s = p.size/24;
+    ctx.scale(s, s);
+    ctx.translate(-12, -12);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = p.a*airflow.alpha*(0.5+0.5*openRatio);
+    ctx.lineWidth = 1.8;
+    ctx.stroke(path);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+window.addEventListener("resize", () => { sizeAirflow(); if (S.view==="stats") drawAllCharts(); if (S.state) renderHome(); });
+/* ============================= ROOMS (compact list) ============================= */
+/* duration label: 45m · 1h · 1h 5m */
+function fmtDur(m) {
+  m = Math.max(0, Math.round(m));
+  if (m < 60) return m + "m";
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h}h ${r}m` : `${h}h`;
+}
+function roomTimerBar(id) {
+  const tm = ((S.state && S.state.roomTimers) || {})[id];
+  const mins = tm && tm.remaining > 0 ? Math.ceil(tm.remaining / 60) : 0;
+  return `<div class="rt-bar ${mins ? "on" : ""}" data-rt="${id}" ${tm ? `data-until="${tm.until}"` : ""}>
+    <button data-rtact="del" title="Clear timer">${icon("i-trash")}</button>
+    <div class="rt-vstack">
+      <button data-rtact="inc" title="1 minute more">${icon("i-plus")}</button>
+      <span class="rt-val">${mins ? fmtDur(mins) : "—"}</span>
+      <button data-rtact="dec" title="1 minute less">${icon("i-minus")}</button>
+    </div>
+    <button data-rtact="add15" class="rt-15" title="Add 15 minutes">+15</button>
+  </div>`;
+}
+/* smooth 1s countdown on room-timer bars between state pushes */
+setInterval(() => {
+  const nowS = Date.now()/1000 + (S.serverOffset || 0);
+  document.querySelectorAll(".rt-bar.on").forEach(b => {
+    const rem = Number(b.dataset.until) - nowS;
+    const span = b.querySelector(".rt-val");
+    if (span) span.textContent = rem > 0 ? fmtDur(Math.ceil(rem/60)) : "…";
+  });
+}, 1000);
+function renderRooms() {
+  const z = zones(), i = info();
+  const ids = zoneIds();
+  const list = $("#roomList");
+  if (!ids.length) {
+    list.innerHTML = `<div class="empty">${icon("i-wind")}No controller connected.<br>Rooms appear once BetterAir reaches your Advantage Air system.</div>`;
+    return;
+  }
+  list.innerHTML = ids.map(id => {
+    const zz = z[id];
+    const open = zz.state === "open";
+    const hasSensor = zz.type !== 0;
+    const isMain = hasSensor && zz.number === i.myZone;
+    const col = zColor(id);
+    const step = isMain ? 1 : 0.5;
+    const m = hasSensor ? fmtT(zz.measuredTemp) : null;
+    const ctl = hasSensor ? `
+      <div class="stepper" data-rstep="${id}">
+        <button data-d="${-step}">${icon("i-minus")}</button>
+        <span class="val">${Number(zz.setTemp).toFixed(1)}°</span>
+        <button data-d="${step}">${icon("i-plus")}</button>
+      </div>
+      <button class="cur" data-rmain="${id}" title="Make main room">${icon("i-thermo")}<span class="cv">${m !== null ? m + "°" : "—"}</span></button>`
+    : `
+      <div class="airflow">
+        ${icon("i-vent")}
+        <input type="range" min="0" max="100" step="5" value="${zz.value}" data-rdamper="${id}" style="--fill:${zz.value}%;--accent:${col}">
+        <span data-rdval="${id}">${zz.value}%</span>
+      </div>`;
+    return `<div class="room-row ${open?"":"closed"} ${isMain?"main":""}" data-row="${id}" style="--zaccent:${col}">
+      <span class="state-dot"></span>
+      <div class="nm">${isMain?'<span class="m-badge">M</span>':""}<span class="nm-t">${esc(zz.name)}</span></div>
+      ${roomTimerBar(id)}
+      ${ctl}
+      <button class="pal" data-pal="${id}" title="Customise colour">${icon("i-palette")}</button>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("[data-row]").forEach(row => row.addEventListener("click", ev => {
+    if (ev.target.closest("[data-rstep],[data-rmain],[data-rdamper],[data-pal],[data-rt]")) return;
+    const id = row.dataset.row;
+    set({ [AC]: { zones: { [id]: { state: zones()[id].state === "open" ? "close" : "open" } } } });
+  }));
+  list.querySelectorAll("[data-rt]").forEach(bar => {
+    const id = bar.dataset.rt;
+    bar.addEventListener("click", ev => ev.stopPropagation());
+    bar.querySelectorAll("button").forEach(b => b.onclick = async ev => {
+      ev.stopPropagation(); haptic(4);
+      const tm = ((S.state && S.state.roomTimers) || {})[id];
+      const cur = tm && tm.remaining > 0 ? Math.ceil(tm.remaining / 60) : 0;
+      const act = b.dataset.rtact;
+      const v = Math.min(720, act === "del" ? 0 : act === "dec" ? Math.max(0, cur - 1) : act === "inc" ? cur + 1 : cur + 15);
+      // optimistic: update the bar instantly, then reconcile with the server
+      if (!S.state.roomTimers) S.state.roomTimers = {};
+      if (v > 0) S.state.roomTimers[id] = { until: Date.now()/1000 + (S.serverOffset || 0) + v*60, minutes: v, remaining: v*60 };
+      else delete S.state.roomTimers[id];
+      bar.classList.toggle("on", v > 0);
+      bar.querySelector(".rt-val").textContent = v > 0 ? fmtDur(v) : "—";
+      if (v > 0) bar.dataset.until = S.state.roomTimers[id].until; else delete bar.dataset.until;
+      if (v > 0) await api("/api/roomtimer","POST",{zone:id, minutes:v}).catch(()=>{});
+      else await api(`/api/roomtimer/${id}`,"DELETE").catch(()=>{});
+      S.state = await api("/api/state").catch(()=>S.state);
+      if (S.view === "zones") renderRooms();
+    });
+  });
+  list.querySelectorAll("[data-rstep]").forEach(st => {
+    const id = st.dataset.rstep;
+    st.querySelectorAll("button").forEach(b => b.onclick = ev => {
+      ev.stopPropagation();
+      const isMain = zones()[id].number === info().myZone && zones()[id].type !== 0;
+      const cur = Number(zones()[id].setTemp) || 24;
+      const v = Math.max(16, Math.min(32, Math.round((cur + Number(b.dataset.d)) * 2) / 2));
+      if (isMain) setMainTemp(v);
+      else set({ [AC]: { zones: { [id]: { setTemp: v } } } });
+      const val = st.querySelector(".val");
+      val.textContent = v.toFixed(1) + "°";
+    });
+  });
+  list.querySelectorAll("[data-rmain]").forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const id = b.dataset.rmain;
+    if (zones()[id].type === 0) { toast("No sensor — can't be the main room", "i-info"); return; }
+    set({ [AC]: { info: { myZone: zones()[id].number } } });
+    toast(`${zName(id)} is now the main room`, "i-star-f");
+  });
+  list.querySelectorAll("[data-rdamper]").forEach(sl => {
+    const id = sl.dataset.rdamper;
+    sl.addEventListener("pointerdown", ev => { S.interacting = true; ev.stopPropagation(); });
+    sl.addEventListener("click", ev => ev.stopPropagation());
+    sl.addEventListener("input", () => {
+      sl.style.setProperty("--fill", sl.value + "%");
+      list.querySelector(`[data-rdval="${id}"]`).textContent = sl.value + "%";
+    });
+    sl.addEventListener("change", () => {
+      S.interacting = false;
+      set({ [AC]: { zones: { [id]: { value: Number(sl.value) } } } });
+    });
+  });
+  list.querySelectorAll("[data-pal]").forEach(p => p.onclick = ev => { ev.stopPropagation(); zoneStyleSheet(p.dataset.pal); });
+}
+function zoneStyleSheet(id) {
+  const cur = zColor(id);
+  const body = openSheet(`Customise ${zName(id)}`, `
+    <div class="field"><label>Accent colour</label>
+      <div class="swatches">${ZONE_COLORS.map(c=>`<button data-c="${c}" style="background:${c}" class="${c===cur?"on":""}"></button>`).join("")}</div>
+    </div>
+    <div style="font-size:12px;color:var(--text3);line-height:1.5;margin-bottom:16px">Saved on the tablet and synced to every phone and browser that opens BetterAir.</div>
+    <button class="btn block" id="zReset">Reset to default</button>`);
+  body.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => {
+    body.querySelectorAll("[data-c]").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); haptic();
+    S.settings.ui.zones[id] = Object.assign({}, S.settings.ui.zones[id], { color: b.dataset.c });
+    renderRooms();
+    await api("/api/settings","POST",{ui:{zones:{[id]:{color:b.dataset.c}}}}).catch(()=>{});
+  });
+  body.querySelector("#zReset").onclick = async () => {
+    if (S.settings.ui.zones[id]) delete S.settings.ui.zones[id].color;
+    await api("/api/settings","POST",{ui:{zones:{[id]:{color:null}}}}).catch(()=>{});
+    closeSheet(); renderRooms();
+  };
+}
+/* ============================= ROUTINES ============================= */
+const SCENE_EMOJI = ["❄️","🔥","🌙","☀️","🏠","🎬","🛌","🍃","💤","🎮","📚","🥶","🌡️","🚪","🧘","⚡"];
+const SCENE_ACTIONS = { settings:"Apply saved settings", allopen:"Open all rooms", allclose:"Close all rooms", off:"Turn system off" };
+function presetSummary(p) {
+  if (p.action && p.action !== "settings") return SCENE_ACTIONS[p.action] || "Custom scene";
+  const i = (p.payload && p.payload[AC] && p.payload[AC].info) || {};
+  const zs = (p.payload && p.payload[AC] && p.payload[AC].zones) || {};
+  const openN = Object.values(zs).filter(z=>z.state==="open").length;
+  const parts = [];
+  if (i.state === "off") return "Turns the system off";
+  if (i.mode) parts.push((MODES[i.mode]||{}).label || i.mode);
+  if (i.setTemp != null) parts.push(i.setTemp + "°");
+  if (i.fan) parts.push("fan " + (FANS[i.fan]||i.fan));
+  if (Object.keys(zs).length) parts.push(openN + " rooms open");
+  return parts.join(" · ") || "Custom scene";
+}
+function sceneCardHTML(p) {
+  return `
+    <div class="card scene-card" data-apply="${p.id}">
+      <button class="scene-edit" data-edit="${p.id}">${icon("i-edit")}</button>
+      <div class="scene-emoji">${esc(p.emoji||"✨")}</div>
+      <div class="row" style="gap:6px"><div class="scene-name">${esc(p.name)}</div>${p.local?'<span class="local-badge">LOCAL</span>':""}${p.pinHome?'<span class="local-badge">HOME</span>':""}</div>
+      <div class="scene-meta">${esc(presetSummary(p))}</div>
+    </div>`;
+}
+function autoCardHTML(a) {
+  return `
+    <div class="card auto-card ${a.enabled===false?"disabled":""}">
+      <div class="top">
+        <span class="zap">${icon("i-bolt")}</span>
+        <div class="name">${esc(a.name)}</div>
+        <button class="switch ${a.enabled!==false?"on":""}" data-atoggle="${a.id}"></button>
+      </div>
+      <div class="when">When ${esc((a.when&&a.when.conditions||[]).map(condText).join(a.when&&a.when.op==="or"?" OR ":" AND "))}</div>
+      <div class="row" style="gap:6px;align-items:flex-end">
+        <div class="scene-meta" style="flex:1;min-width:0">${esc(uiActions(a).map(actText).join(", "))}</div>
+        <button class="scene-edit" style="position:static;flex:none" data-aedit="${a.id}">${icon("i-edit")}</button>
+      </div>
+    </div>`;
+}
+function renderRoutines() {
+  const scenes = allScenes();
+  const autos = Object.values(S.autos || {});
+  const items = scenes.map(sceneCardHTML).concat(autos.map(autoCardHTML));
+  const total = scenes.length + autos.length;
+  if (total % 2 === 1) {
+    items.push(`<div class="card add-split">
+      <button id="newSceneBtn">${icon("i-plus")}Scene</button>
+      <button id="newAutoBtn">${icon("i-plus")}Automation</button></div>`);
+  } else {
+    items.push(`<button class="card add-card" id="newSceneBtn">${icon("i-plus")}New scene</button>`);
+    items.push(`<button class="card add-card" id="newAutoBtn">${icon("i-plus")}New automation</button>`);
+  }
+  const grid = $("#routineGrid");
+  grid.innerHTML = items.join("");
+  grid.querySelectorAll("[data-apply]").forEach(c => c.onclick = ev => {
+    if (ev.target.closest("[data-edit]")) return;
+    const p = allScenes().find(x => x.id === c.dataset.apply);
+    if (p) applyRoutinePayload(p);
+  });
+  grid.querySelectorAll("[data-edit]").forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const p = allScenes().find(x => x.id === b.dataset.edit);
+    if (p) sceneEditor(p);
+  });
+  grid.querySelectorAll("[data-atoggle]").forEach(sw => sw.onclick = async () => {
+    const a = S.autos[sw.dataset.atoggle];
+    a.enabled = a.enabled === false;
+    await api("/api/automations","POST",a).catch(()=>{});
+    renderRoutines();
+  });
+  grid.querySelectorAll("[data-aedit]").forEach(b => b.onclick = () => autoBuilder(S.autos[b.dataset.aedit]));
+  $("#newSceneBtn").onclick = () => sceneEditor(null);
+  $("#newAutoBtn").onclick = () => autoBuilder(null);
+  renderAutoLog();
+}
+function renderAutoLog() {
+  $("#autoLog").innerHTML = (S.autoLog||[]).slice(-12).reverse().map(l => `
+    <div class="log-row">${icon("i-bolt")}<span style="flex:1">${esc(l.name)}${l.manual?" (manual)":""}</span>
+    <span class="t">${new Date(l.t*1000).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span></div>`).join("") ||
+    `<div class="empty" style="padding:18px">Nothing has run yet</div>`;
+}
+function actionPayload(action) {
+  if (action === "off") return { [AC]: { info: { state:"off" } } };
+  const zp = {}; zoneIds().forEach(id => zp[id] = { state: action === "allopen" ? "open" : "close" });
+  return { [AC]: { zones: zp } };
+}
+function capturePayload() {
+  const i = info(), z = zones();
+  const ip = { state:i.state, mode:i.mode, fan:i.fan, setTemp:i.setTemp };
+  if ("myAutoCoolTargetTemp" in i) { ip.myAutoCoolTargetTemp = i.myAutoCoolTargetTemp; ip.myAutoHeatTargetTemp = i.myAutoHeatTargetTemp; }
+  const zp = {};
+  for (const id of zoneIds()) {
+    // sensor rooms: target temp only — never manual damper commands
+    zp[id] = z[id].type !== 0 ? { state:z[id].state, setTemp:z[id].setTemp }
+                              : { state:z[id].state, value:z[id].value };
+  }
+  return { [AC]: { info: ip, zones: zp } };
+}
+function sceneEditor(p) {
+  const isNew = !p;
+  let emoji = (p && p.emoji) || "❄️";
+  let action = (p && p.action) || "settings";
+  let capture = isNew && action === "settings";
+  let manual = { mode:"cool", setTemp:24, fan:"medium", zones:{} };
+  if (!isNew && p.payload && p.payload[AC]) {
+    const mi = p.payload[AC].info||{};
+    manual = { mode:mi.mode||"cool", setTemp:mi.setTemp||24, fan:mi.fan||"medium", zones:{} };
+    const mz = p.payload[AC].zones||{};
+    for (const id in mz) manual.zones[id] = mz[id].state === "open";
+  }
+  const body = openSheet(isNew ? "New scene" : "Edit scene", `
+    <div class="field"><label>Name</label><input type="text" id="scName" maxlength="40" value="${esc(p?p.name:"")}" placeholder="e.g. Movie night"></div>
+    <div class="field"><label>Icon</label><div class="emoji-row" id="scEmoji">
+      ${SCENE_EMOJI.map(e=>`<button data-e="${e}" class="${e===emoji?"on":""}">${e}</button>`).join("")}
+    </div></div>
+    <div class="field"><label>What does this scene do?</label><select id="scAction">
+      ${Object.entries(SCENE_ACTIONS).map(([k,l])=>`<option value="${k}" ${k===action?"selected":""}>${l}</option>`).join("")}
+    </select></div>
+    <div id="scSettingsWrap" style="display:${action==="settings"?"block":"none"}">
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:14px">
+      <div class="lbl"><div class="t">Capture current settings</div><div class="s">Snapshot mode, temperatures, fan and every room exactly as they are now</div></div>
+      <button class="switch ${capture?"on":""}" id="scCapture"></button>
+    </div>
+    <div id="scManual" style="display:${capture?"none":"block"}">
+      <div class="field"><label>Mode</label><select id="scMode">
+        ${Object.entries(MODES).filter(([k])=>k!=="auto").map(([k,m])=>`<option value="${k}" ${k===manual.mode?"selected":""}>${m.label}</option>`).join("")}
+      </select></div>
+      <div class="row" style="margin-bottom:14px">
+        <div class="field" style="flex:1;margin:0"><label>Temperature</label>
+          <div class="stepper" id="scTemp"><button data-d="-1">${icon("i-minus")}</button><span class="val">${manual.setTemp}°</span><button data-d="1">${icon("i-plus")}</button></div>
+        </div>
+        <div class="field" style="flex:1;margin:0"><label>Fan</label><select id="scFan">
+          ${Object.entries(FANS).map(([k,l])=>`<option value="${k}" ${k===manual.fan?"selected":""}>${l}</option>`).join("")}
+        </select></div>
+      </div>
+      <div class="field"><label>Rooms open</label><div id="scZones" style="display:flex;flex-direction:column;gap:6px">
+        ${zoneIds().map(id=>`<div class="row" style="justify-content:space-between"><span style="font-size:13.5px">${esc(zName(id))}</span>
+          <button class="switch ${manual.zones[id]?"on":""}" data-sczone="${id}"></button></div>`).join("")}
+      </div></div>
+    </div>
+    <div class="field" style="margin-top:14px"><label>Turn off after (minutes)</label>
+      <input type="number" id="scDuration" step="5" min="0" max="720" value="${(p&&p.duration)||0}">
+      <div class="hint">0 = no timer. When this scene turns the system on, it runs for this long (uses the Home system timer).</div>
+    </div>
+    </div>
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:10px">
+      <div class="lbl"><div class="t">Show on Home</div><div class="s">Pin this scene as a button at the bottom of Home</div></div>
+      <button class="switch ${p&&p.pinHome?"on":""}" id="scPin"></button>
+    </div>
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:16px">
+      <div class="lbl"><div class="t">Local only</div><div class="s">Only on this device; cannot be used in automations</div></div>
+      <button class="switch ${p&&p.local?"on":""}" id="scLocal"></button>
+    </div>
+    <button class="btn primary block" id="scSave">${icon("i-check")}Save scene</button>
+    ${!isNew?`<button class="btn danger block" id="scDelete" style="margin-top:10px">${icon("i-trash")}Delete scene</button>`:""}`);
+  let pin = !!(p && p.pinHome), localOnly = !!(p && p.local);
+  body.querySelector("#scAction").onchange = e => {
+    action = e.target.value;
+    body.querySelector("#scSettingsWrap").style.display = action === "settings" ? "block" : "none";
+  };
+  body.querySelector("#scPin").onclick = e => { pin = !pin; e.currentTarget.classList.toggle("on", pin); };
+  body.querySelector("#scLocal").onclick = e => { localOnly = !localOnly; e.currentTarget.classList.toggle("on", localOnly); };
+  body.querySelectorAll("#scEmoji button").forEach(b => b.onclick = () => {
+    emoji = b.dataset.e;
+    body.querySelectorAll("#scEmoji button").forEach(x=>x.classList.toggle("on",x===b));
+    haptic(4);
+  });
+  const capSw = body.querySelector("#scCapture");
+  capSw.onclick = () => {
+    capture = !capture;
+    capSw.classList.toggle("on", capture);
+    body.querySelector("#scManual").style.display = capture ? "none" : "block";
+  };
+  body.querySelectorAll("#scTemp button").forEach(b => b.onclick = () => {
+    manual.setTemp = Math.max(16, Math.min(32, manual.setTemp + Number(b.dataset.d)));
+    body.querySelector("#scTemp .val").textContent = manual.setTemp + "°";
+  });
+  body.querySelector("#scMode").onchange = e => manual.mode = e.target.value;
+  body.querySelector("#scFan").onchange = e => manual.fan = e.target.value;
+  body.querySelectorAll("[data-sczone]").forEach(sw => sw.onclick = () => {
+    const id = sw.dataset.sczone;
+    manual.zones[id] = !manual.zones[id];
+    sw.classList.toggle("on", manual.zones[id]);
+  });
+  body.querySelector("#scSave").onclick = async () => {
+    const name = body.querySelector("#scName").value.trim() || "Untitled scene";
+    let payload;
+    if (action !== "settings") payload = actionPayload(action);
+    else if (capture) payload = capturePayload();
+    else {
+      const zp = {};
+      for (const id of zoneIds()) zp[id] = { state: manual.zones[id] ? "open" : "close" };
+      payload = { [AC]: { info: { state:"on", mode:manual.mode, setTemp:manual.setTemp, fan:manual.fan }, zones: zp } };
+    }
+    const duration = action === "settings" ? (Number(body.querySelector("#scDuration").value) || 0) : 0;
+    const rec = { name, emoji, action, payload, duration, pinHome: pin, local: localOnly };
+    if (localOnly) {
+      const id = (p && p.local) ? p.id : "L" + Math.random().toString(36).slice(2, 9);
+      const ls = localScenes(); ls[id] = Object.assign({}, rec, { id, local:true }); saveLocalScenes(ls);
+      if (p && !p.local) { await api(`/api/presets/${p.id}`, "DELETE").catch(()=>{}); delete S.presets.presets[p.id]; }
+      toast(`Scene “${name}” saved on this device`, "i-wand");
+    } else {
+      if (p && p.local) { const ls = localScenes(); delete ls[p.id]; saveLocalScenes(ls); }
+      try {
+        const r = await api("/api/presets","POST",Object.assign({}, rec, { id: p && !p.local ? p.id : undefined }));
+        S.presets.presets[r.id] = Object.assign({}, rec, { id:r.id, local:false });
+        toast(`Scene “${name}” saved`, "i-wand");
+      } catch(e){ toast("Couldn't save scene", "i-info"); return; }
+    }
+    closeSheet(); renderRoutines(); renderHomeBottom();
+  };
+  const del = body.querySelector("#scDelete");
+  if (del) del.onclick = async () => {
+    if (p.local) { const ls = localScenes(); delete ls[p.id]; saveLocalScenes(ls); }
+    else { await api(`/api/presets/${p.id}`,"DELETE").catch(()=>{}); delete S.presets.presets[p.id]; }
+    closeSheet(); renderRoutines(); renderHomeBottom(); toast("Scene deleted", "i-trash");
+  };
+}
+/* ============================= AUTOMATIONS ============================= */
+const COND_TYPES = { temp:"Room temperature", time:"Time of day", days:"Days of week", state:"System setting is", change:"Setting changes", sun:"Sunrise / sunset" };
+const STATE_PATHS = () => {
+  const o = { "ac1.info.state":"System power", "ac1.info.mode":"Mode", "ac1.info.fan":"Fan speed", "ac1.info.setTemp":"Main target temp" };
+  zoneIds().forEach(id => { o[`ac1.zones.${id}.state`] = zName(id)+" open/closed"; o[`ac1.zones.${id}.setTemp`] = zName(id)+" target"; });
+  return o;
+};
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+function newCond(type) {
+  if (type==="temp") return { type, zone: zoneIds()[0]||"z01", cmp:"above", value:26 };
+  if (type==="time") return { type, from:"22:00", to:"06:00" };
+  if (type==="days") return { type, days:[0,1,2,3,4,5,6] };
+  if (type==="state") return { type, path:"ac1.info.state", equals:"on" };
+  if (type==="change") return { type, path:"ac1.info.mode" };
+  if (type==="sun") return { type, event:"sunset", offset:0 };
+  return { type:"temp", zone:"z01", cmp:"above", value:26 };
+}
+function newAct(type) {
+  if (type==="preset") return { type, id: Object.keys(S.presets.presets)[0]||"" };
+  if (type==="zone") return { type, zone: zoneIds()[0]||"z01", field:"state", value:"open" };
+  return { type:"system", field:"state", value:"on" };
+}
+function actToPayload(a) {
+  if (a.type==="preset") return null;
+  let v = a.value;
+  if (["setTemp","value","countDownToOff","countDownToOn","myZone"].includes(a.field)) v = Number(v);
+  if (a.type==="zone") {
+    // never send manual damper % to a room that has a temperature sensor
+    if (a.field === "value" && (zones()[a.zone]||{}).type !== 0) return {};
+    return { [AC]: { zones: { [a.zone]: { [a.field]: v } } } };
+  }
+  return { [AC]: { info: { [a.field]: v } } };
+}
+function condText(c) {
+  if (c.type==="temp") return `${zName(c.zone)} ${c.cmp} ${c.value}°`;
+  if (c.type==="time") return `between ${c.from}–${c.to}`;
+  if (c.type==="days") return (c.days||[]).map(d=>DAYS[d]).join(",") || "no days";
+  if (c.type==="state") return `${STATE_PATHS()[c.path]||c.path} = ${c.equals}`;
+  if (c.type==="change") return `${STATE_PATHS()[c.path]||c.path} changes`;
+  if (c.type==="sun") return `${c.event}${c.offset?` ${c.offset>0?"+":""}${c.offset}min`:""}`;
+  return "?";
+}
+function actText(a) {
+  if (a.type==="preset") { const p = S.presets.presets[a.id]; return `apply scene “${p?p.name:a.id}”`; }
+  const dur = a.duration ? ` for ${a.duration} min` : "";
+  if (a.type==="zone") return `${zName(a.zone)} → ${a.field} ${a.value}${dur}`;
+  if (a.type==="set") { const u = storedActToUi(a); return u ? actText(u) : "change settings"; }
+  return `${a.field} → ${a.value}${dur}`;
+}
+/* stored actions ({type:"set",payload}) -> builder UI shape */
+function storedActToUi(a) {
+  if (a.type !== "set" || !a.payload || !a.payload[AC]) return a.type==="preset" ? a : null;
+  const p = a.payload[AC];
+  let ui = null;
+  if (p.info) { const f = Object.keys(p.info)[0]; ui = { type:"system", field:f, value:p.info[f] }; }
+  else if (p.zones) {
+    const zid = Object.keys(p.zones)[0], f = Object.keys(p.zones[zid])[0];
+    ui = { type:"zone", zone:zid, field:f, value:p.zones[zid][f] };
+  }
+  if (ui && a.duration) ui.duration = a.duration;
+  return ui;
+}
+function uiActions(rule) {
+  return (rule.actions||[]).map(a => a.type==="set" ? (storedActToUi(a)||newAct("system")) : a);
+}
+async function loadAutoLog() {
+  try {
+    const r = await api("/api/automations");
+    S.autos = r.automations||{}; S.autoLog = r.log||[];
+    if (S.view==="routines") renderRoutines();
+  } catch(e){}
+}
+
+const AUTO_TEMPLATES = {
+  blank: null,
+  hot: { name:"Cool when hot", when:{op:"and",conditions:[{type:"temp",zone:"z08",cmp:"above",value:26}]},
+    actions:[{type:"system",field:"state",value:"on"},{type:"system",field:"mode",value:"cool"},{type:"system",field:"setTemp",value:23}] },
+  comfy: { name:"Off when comfy", when:{op:"and",conditions:[{type:"temp",zone:"z08",cmp:"below",value:23}]},
+    actions:[{type:"system",field:"state",value:"off"}] },
+  night: { name:"Night setback", when:{op:"and",conditions:[{type:"time",from:"22:30",to:"23:59"}]},
+    actions:[{type:"system",field:"fan",value:"low"},{type:"system",field:"setTemp",value:22}] },
+};
+function autoBuilder(a) {
+  const isNew = !a;
+  const rule = a ? JSON.parse(JSON.stringify(a)) : {
+    name:"", enabled:true, cooldown:10,
+    when:{ op:"and", conditions:[newCond("temp")] },
+    actions:[newAct("system")],
+  };
+  if (!rule.when || !rule.when.conditions) rule.when = { op:"and", conditions:[newCond("temp")] };
+  rule.actions = uiActions(rule);
+  if (!rule.actions.length) rule.actions = [newAct("system")];
+  const body = openSheet(isNew?"New automation":"Edit automation", `
+    ${isNew?`<div class="field"><label>Start from a template</label><select id="abTemplate">
+      <option value="blank">Blank</option><option value="hot">Cool when a room gets hot</option>
+      <option value="comfy">Turn off when comfy</option><option value="night">Night setback</option>
+    </select></div>`:""}
+    <div class="field"><label>Name</label><input type="text" id="abName" maxlength="50" value="${esc(rule.name)}" placeholder="e.g. Warm up before waking"></div>
+    <div class="row" style="margin-bottom:10px">
+      <span style="font-size:13px;font-weight:700;color:var(--text2);flex:1">WHEN</span>
+      <div class="op-toggle" id="abOp">
+        <button data-op="and" class="${rule.when.op!=="or"?"on":""}">ALL (AND)</button>
+        <button data-op="or" class="${rule.when.op==="or"?"on":""}">ANY (OR)</button>
+      </div>
+    </div>
+    <div id="abConds"></div>
+    <button class="btn small block" id="abAddCond" style="margin-bottom:18px">${icon("i-plus")}Add condition</button>
+    <div style="font-size:13px;font-weight:700;color:var(--text2);margin-bottom:10px">THEN</div>
+    <div id="abActs"></div>
+    <button class="btn small block" id="abAddAct" style="margin-bottom:18px">${icon("i-plus")}Add action</button>
+    <div class="row" style="margin-bottom:14px">
+      <div class="field" style="flex:1;margin:0"><label>Cooldown (minutes)</label>
+        <input type="number" id="abCooldown" min="0" max="1440" value="${rule.cooldown??10}">
+        <div class="hint">Minimum gap between runs. Triggers fire once when conditions become true.</div>
+      </div>
+    </div>
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:16px">
+      <div class="lbl"><div class="t">Enabled</div></div>
+      <button class="switch ${rule.enabled!==false?"on":""}" id="abEnabled"></button>
+    </div>
+    <button class="btn primary block" id="abSave">${icon("i-check")}Save automation</button>
+    ${!isNew?`<button class="btn block" id="abRun" style="margin-top:10px">${icon("i-play")}Run now</button>
+    <button class="btn danger block" id="abDelete" style="margin-top:10px">${icon("i-trash")}Delete</button>`:""}`);
+
+  function paintConds() {
+    const wrap = body.querySelector("#abConds");
+    wrap.innerHTML = rule.when.conditions.map((c,ci) => {
+      let fields = "";
+      if (c.type==="temp") fields = `
+        <select data-f="zone">${zoneIds().map(id=>`<option value="${id}" ${c.zone===id?"selected":""}>${esc(zName(id))}</option>`).join("")}</select>
+        <select data-f="cmp"><option value="above" ${c.cmp==="above"?"selected":""}>goes above</option><option value="below" ${c.cmp==="below"?"selected":""}>goes below</option><option value="reaches" ${c.cmp==="reaches"?"selected":""}>reaches</option></select>
+        <input type="number" step="0.1" min="10" max="40" data-f="value" value="${c.value}"><span style="font-size:13px;color:var(--text2)">°C</span>`;
+      else if (c.type==="time") fields = `
+        <input type="time" data-f="from" value="${c.from}"><span style="font-size:12px;color:var(--text3)">to</span><input type="time" data-f="to" value="${c.to}">`;
+      else if (c.type==="days") fields = `<div class="day-pills">${DAYS.map((d,di)=>`<button data-day="${di}" class="${(c.days||[]).includes(di)?"on":""}">${d[0]}</button>`).join("")}</div>`;
+      else if (c.type==="state") fields = `
+        <select data-f="path">${Object.entries(STATE_PATHS()).map(([p,l])=>`<option value="${p}" ${c.path===p?"selected":""}>${esc(l)}</option>`).join("")}</select>
+        <span style="font-size:12px;color:var(--text3)">equals</span><input type="text" data-f="equals" value="${esc(c.equals)}" style="width:90px">`;
+      else if (c.type==="change") fields = `
+        <select data-f="path">${Object.entries(STATE_PATHS()).map(([p,l])=>`<option value="${p}" ${c.path===p?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+      else if (c.type==="sun") fields = `
+        <select data-f="event"><option value="sunrise" ${c.event==="sunrise"?"selected":""}>Sunrise</option><option value="sunset" ${c.event==="sunset"?"selected":""}>Sunset</option></select>
+        <input type="number" data-f="offset" value="${c.offset||0}" style="width:80px"><span style="font-size:12px;color:var(--text3)">min offset</span>`;
+      return `<div class="cond-row" data-ci="${ci}">
+        <button class="rm" data-rm>${icon("i-x")}</button>
+        <select data-f="type">${Object.entries(COND_TYPES).map(([k,l])=>`<option value="${k}" ${c.type===k?"selected":""}>${l}</option>`).join("")}</select>
+        <div class="cond-fields">${fields}</div>
+      </div>`;
+    }).join("");
+    wrap.querySelectorAll(".cond-row").forEach(row => {
+      const ci = Number(row.dataset.ci), c = rule.when.conditions[ci];
+      row.querySelector("[data-rm]").onclick = () => { rule.when.conditions.splice(ci,1); paintConds(); };
+      row.querySelector('[data-f="type"]').onchange = e => { rule.when.conditions[ci] = newCond(e.target.value); paintConds(); };
+      row.querySelectorAll("[data-f]").forEach(inp => {
+        if (inp.dataset.f==="type") return;
+        inp.onchange = () => {
+          let v = inp.value;
+          if (["value","offset"].includes(inp.dataset.f)) v = Number(v);
+          c[inp.dataset.f] = v;
+        };
+      });
+      row.querySelectorAll("[data-day]").forEach(d => d.onclick = () => {
+        const di = Number(d.dataset.day);
+        c.days = c.days||[];
+        if (c.days.includes(di)) c.days = c.days.filter(x=>x!==di); else c.days.push(di);
+        d.classList.toggle("on");
+      });
+    });
+  }
+  function paintActs() {
+    const wrap = body.querySelector("#abActs");
+    wrap.innerHTML = rule.actions.map((act,ai) => {
+      let fields = "";
+      if (act.type==="preset") fields = `
+        <select data-f="id">${Object.values(S.presets.presets).filter(p=>!p.quick).map(p=>`<option value="${p.id}" ${act.id===p.id?"selected":""}>${esc(p.emoji||"")} ${esc(p.name)}</option>`).join("")||'<option value="">— no scenes yet —</option>'}</select>`;
+      else if (act.type==="zone") fields = `
+        <select data-f="zone">${zoneIds().filter(id=>act.field!=="value"||zones()[id].type===0).map(id=>`<option value="${id}" ${act.zone===id?"selected":""}>${esc(zName(id))}</option>`).join("")}</select>
+        <select data-f="field"><option value="state" ${act.field==="state"?"selected":""}>Open/close</option><option value="setTemp" ${act.field==="setTemp"?"selected":""}>Target °C</option><option value="value" ${act.field==="value"?"selected":""}>Damper %</option></select>
+        ${act.field==="state"?`<select data-f="value"><option value="open" ${act.value==="open"?"selected":""}>open</option><option value="close" ${act.value==="close"?"selected":""}>close</option></select>`:`<input type="number" step="${act.field==="setTemp"?"0.5":"5"}" data-f="value" value="${act.value}" style="width:84px">`}`;
+      else fields = `
+        <select data-f="field">
+          <option value="state" ${act.field==="state"?"selected":""}>Power</option>
+          <option value="mode" ${act.field==="mode"?"selected":""}>Mode</option>
+          <option value="fan" ${act.field==="fan"?"selected":""}>Fan</option>
+          <option value="setTemp" ${act.field==="setTemp"?"selected":""}>Target °C</option>
+          <option value="countDownToOff" ${act.field==="countDownToOff"?"selected":""}>Sleep timer (min)</option>
+        </select>
+        ${act.field==="state"?`<select data-f="value"><option value="on" ${act.value==="on"?"selected":""}>on</option><option value="off" ${act.value==="off"?"selected":""}>off</option></select>`
+        :act.field==="mode"?`<select data-f="value">${Object.keys(MODES).map(m=>`<option value="${m}" ${act.value===m?"selected":""}>${m}</option>`).join("")}</select>`
+        :act.field==="fan"?`<select data-f="value">${Object.keys(FANS).map(f=>`<option value="${f}" ${act.value===f?"selected":""}>${FANS[f]}</option>`).join("")}</select>`
+        :`<input type="number" step="${act.field==="setTemp"?"1":"1"}" data-f="value" value="${act.value}" style="width:84px">`}`;
+      const durOn = (act.type==="system" && act.field==="state" && act.value==="on") ||
+                    (act.type==="zone" && act.field==="state" && act.value==="open");
+      return `<div class="act-row" data-ai="${ai}">
+        <button class="rm" data-rm>${icon("i-x")}</button>
+        <select data-f="type"><option value="system" ${act.type==="system"?"selected":""}>Set system</option><option value="zone" ${act.type==="zone"?"selected":""}>Set room</option><option value="preset" ${act.type==="preset"?"selected":""}>Apply scene</option></select>
+        <div class="act-fields">${fields}</div>
+        ${durOn?`<div class="act-dur">${icon("i-timer")}<span>for</span><input type="number" data-f="duration" step="5" min="0" max="720" value="${act.duration||0}"><span>min · 0 = no timer</span></div>`:""}
+      </div>`;
+    }).join("");
+    wrap.querySelectorAll(".act-row").forEach(row => {
+      const ai = Number(row.dataset.ai), act = rule.actions[ai];
+      row.querySelector("[data-rm]").onclick = () => { rule.actions.splice(ai,1); paintActs(); };
+      row.querySelector('[data-f="type"]').onchange = e => { rule.actions[ai] = newAct(e.target.value); paintActs(); };
+      row.querySelectorAll("[data-f]").forEach(inp => {
+        if (inp.dataset.f==="type") return;
+        inp.onchange = () => {
+          act[inp.dataset.f] = inp.value;
+          if (inp.dataset.f==="field") {
+            act.value = inp.value==="state" ? (act.type==="zone"?"open":"on") : inp.value==="mode"?"cool":inp.value==="fan"?"medium":24;
+            paintActs();
+          } else if (inp.dataset.f==="value" && act.field==="state") {
+            paintActs();   // show/hide the "for X min" option when switching on/off
+          }
+        };
+      });
+    });
+  }
+  paintConds(); paintActs();
+  body.querySelectorAll("#abOp button").forEach(b => b.onclick = () => {
+    rule.when.op = b.dataset.op;
+    body.querySelectorAll("#abOp button").forEach(x=>x.classList.toggle("on",x===b));
+  });
+  body.querySelector("#abAddCond").onclick = () => { rule.when.conditions.push(newCond("temp")); paintConds(); };
+  body.querySelector("#abAddAct").onclick = () => { rule.actions.push(newAct("system")); paintActs(); };
+  body.querySelector("#abEnabled").onclick = e => { rule.enabled = !rule.enabled; e.currentTarget.classList.toggle("on", rule.enabled); };
+  const tpl = body.querySelector("#abTemplate");
+  if (tpl) tpl.onchange = () => {
+    const t = AUTO_TEMPLATES[tpl.value];
+    if (!t) return;
+    rule.name = t.name; rule.when = JSON.parse(JSON.stringify(t.when)); rule.actions = JSON.parse(JSON.stringify(t.actions));
+    if (rule.when.conditions[0] && rule.when.conditions[0].type==="temp") rule.when.conditions[0].zone = zoneIds()[0]||"z01";
+    body.querySelector("#abName").value = rule.name;
+    paintConds(); paintActs();
+  };
+  body.querySelector("#abSave").onclick = async () => {
+    rule.name = body.querySelector("#abName").value.trim() || "Untitled automation";
+    rule.cooldown = Number(body.querySelector("#abCooldown").value)||0;
+    rule.actions = rule.actions.map(act => {
+      if (act.type==="preset") return { type:"preset", id:act.id };
+      const stored = { type:"set", payload: actToPayload(act) };
+      const dur = Number(act.duration) || 0;
+      if (dur > 0) {
+        if (act.type==="system" && act.field==="state" && act.value==="on") { stored.duration = dur; stored.timerTarget = "system"; }
+        else if (act.type==="zone" && act.field==="state" && act.value==="open") { stored.duration = dur; stored.timerTarget = act.zone; }
+      }
+      return stored;
+    });
+    const stored = JSON.parse(JSON.stringify(rule));
+    try {
+      const r = await api("/api/automations","POST",stored);
+      S.autos[r.id] = Object.assign({}, stored, { id:r.id });
+      toast(`Automation “${rule.name}” saved`, "i-bolt");
+      closeSheet(); renderRoutines();
+    } catch(e){ toast("Couldn't save automation", "i-info"); }
+  };
+  const runBtn = body.querySelector("#abRun");
+  if (runBtn) runBtn.onclick = async () => {
+    await api(`/api/automations/${a.id}/run`, "POST").catch(()=>{});
+    toast("Automation executed", "i-bolt"); loadAutoLog();
+  };
+  const del = body.querySelector("#abDelete");
+  if (del) del.onclick = async () => {
+    await api(`/api/automations/${a.id}`,"DELETE").catch(()=>{});
+    delete S.autos[a.id];
+    closeSheet(); renderRoutines(); toast("Automation deleted","i-trash");
+  };
+}
+
+/* ============================= INSIGHTS ============================= */
+const RANGES = [[24,"24h"],[168,"7d"],[720,"30d"],[4320,"6mo"]];
+let chartHover = null, showTargets = false;
+function spanHours() { return S.date ? 24 : S.range; }
+function statsQuery() { return S.date ? `date=${S.date}` : `hours=${S.range}`; }
+async function loadStats() {
+  const dateLbl = S.date ? new Date(S.date+"T12:00:00").toLocaleDateString([],{day:"numeric",month:"short"}) : "Pick a day";
+  $("#rangeRow").innerHTML = RANGES.map(([h,l])=>`<button class="chip ${!S.date&&S.range===h?"on":""}" data-range="${h}">${l}</button>`).join("") +
+    `<button class="chip ${S.date?"on":""}" id="datePick">${icon("i-cal")}${dateLbl}</button>` +
+    `<button class="chip ${showTargets?"on":""}" id="tgtToggle">${icon("i-flat")}Targets</button>`;
+  $$("#rangeRow [data-range]").forEach(c => c.onclick = () => { S.range = Number(c.dataset.range); S.date = null; loadStats(); });
+  $("#datePick").onclick = () => openDatePicker();
+  $("#tgtToggle").onclick = () => { showTargets = !showTargets; loadStats(); };
+  try {
+    const q = statsQuery();
+    const [h, an, cost] = await Promise.all([
+      api(`/api/history?${q}&max=400`),
+      api(`/api/analytics?${q}`),
+      api(`/api/cost?${q}`),
+    ]);
+    S.history = h.rows||[]; S.analytics = an; S.cost = cost; S.budget = cost.budget;
+    renderCost(cost); renderBudgetCard(cost); renderCompareCard(cost);
+    renderLegend(); renderUsageLegend(); drawAllCharts(); renderAnalytics();
+  } catch(e){ /* keep previous graphs */ }
+}
+function drawAllCharts() { drawChart(); drawUsage(); drawModeChart(); drawCostChart(); drawRunChart(); }
+/* shared line-chart appearance (same as Temperature) */
+function lineChart(cv, H, series, yMin, yMax, yTicks, t0, t1) {
+  const { ctx, W } = chartCtx(cv, H);
+  const css = getComputedStyle(document.body);
+  const textC = css.getPropertyValue("--text3").trim();
+  const gridC = css.getPropertyValue("--border").trim();
+  const padL = 40, padR = 10, padT = 12, padB = 24;
+  if (!series.length || t1 <= t0) { chartEmpty(ctx, W, H); return; }
+  const X = t => padL + (t-t0)/Math.max(t1-t0,1)*(W-padL-padR);
+  const Y = v => padT + (yMax-v)/Math.max(yMax-yMin,1e-6)*(H-padT-padB);
+  ctx.font = "10.5px -apple-system,sans-serif";
+  yTicks.forEach(tk => {
+    const y = Y(tk.v);
+    ctx.strokeStyle = gridC; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke();
+    ctx.fillStyle = textC; ctx.textAlign = "right";
+    ctx.fillText(tk.label, padL-6, y+3.5);
+  });
+  ctx.textAlign = "center";
+  for (let i=0;i<=4;i++) {
+    const t = t0+(t1-t0)*i/4, d = new Date(t*1000);
+    const lbl = spanHours()<=24 ? d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString([],{day:"numeric",month:"short"});
+    ctx.fillStyle = textC;
+    ctx.fillText(lbl, Math.min(W-padR-18, Math.max(padL+16, X(t))), H-8);
+  }
+  series.forEach(s => {
+    if (!s.pts.length) return;
+    ctx.beginPath();
+    s.pts.forEach((p,j)=> j?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));
+    ctx.strokeStyle = s.color; ctx.lineWidth = s.width||2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+    if (s.dash) ctx.setLineDash([5,4]); else ctx.setLineDash([]);
+    ctx.stroke(); ctx.setLineDash([]);
+  });
+}
+function histSpan() {
+  if (!S.history.length) return [0,1];
+  return [S.history[0].t, S.history[S.history.length-1].t || S.history[0].t+1];
+}
+function renderUsageLegend() {
+  const ids = zoneIds().filter(id => S.history.some(r => r.ac && r.ac[AC] && r.ac[AC].zones && r.ac[AC].zones[id]));
+  $("#usageLegend").innerHTML = ids.map(id =>
+    `<button class="chip ${S.usageOff[id]?"off":""}" data-ulg="${id}"><span class="swatch" style="background:${zColor(id)}"></span>${esc(zName(id))}</button>`).join("") ||
+    `<span style="font-size:12px;color:var(--text3);padding:6px">No logged data yet</span>`;
+  $$("#usageLegend [data-ulg]").forEach(c => c.onclick = () => { S.usageOff[c.dataset.ulg] = !S.usageOff[c.dataset.ulg]; renderUsageLegend(); drawUsage(); });
+}
+function drawUsage() {
+  const cv = $("#usageChart"); if (!cv) return;
+  const [t0,t1] = histSpan();
+  const ids = zoneIds().filter(id => !S.usageOff[id]);
+  const series = ids.map(id => ({
+    color: zColor(id),
+    pts: S.history.filter(r => r.ac && r.ac[AC] && r.ac[AC].zones && r.ac[AC].zones[id])
+                  .map(r => [r.t, r.ac[AC].zones[id].open === 1 ? 1 : 0]),
+  })).filter(s => s.pts.length);
+  lineChart(cv, 200, series, -0.15, 1.15, [{v:0,label:"Closed"},{v:1,label:"Open"}], t0, t1);
+}
+function drawModeChart() {
+  const cv = $("#modeChart"); if (!cv) return;
+  const [t0,t1] = histSpan();
+  const modeIdx = { cool:0, heat:1, vent:2, dry:3, auto:4 };
+  const fanIdx = { low:0, medium:1, high:2, autoAA:3 };
+  const css = getComputedStyle(document.body);
+  const modePts = [], fanPts = [];
+  S.history.forEach(r => {
+    const a = r.ac && r.ac[AC]; if (!a) return;
+    const info = a.info || a;
+    if (info.state === "on") modePts.push([r.t, modeIdx[info.mode] ?? 0]);
+    fanPts.push([r.t, fanIdx[info.fan] ?? 1]);
+  });
+  const series = [
+    { color: css.getPropertyValue("--accent").trim(), pts: modePts, width: 2.2 },
+    { color: css.getPropertyValue("--text3").trim(), pts: fanPts, dash: true, width: 1.6 },
+  ];
+  lineChart(cv, 170, series, -0.3, 4.3,
+    [{v:0,label:"Cool"},{v:1,label:"Heat"},{v:2,label:"Vent"},{v:3,label:"Dry"},{v:4,label:"Auto"}], t0, t1);
+}
+function drawCostChart() {
+  const cv = $("#costChart"); if (!cv) return;
+  const s = (S.cost && S.cost.series) || [];
+  const note = $("#costNote");
+  const css = getComputedStyle(document.body);
+  if (!s.length) { const { ctx, W } = chartCtx(cv, 170); chartEmpty(ctx, W, 170); if (note) note.textContent = ""; return; }
+  const max = Math.max(...s.map(b=>b.cost), 0.01);
+  const yMax = max * 1.2;   // headroom: peak sits at ~83% height
+  const series = [{ color: css.getPropertyValue("--accent").trim(), pts: s.map(b=>[b.t, b.cost]), width: 2.2 }];
+  lineChart(cv, 170, series, 0, yMax,
+    [{v:0,label:"$0"},{v:yMax/2,label:"$"+(yMax/2).toFixed(2)},{v:yMax,label:"$"+yMax.toFixed(2)}],
+    s[0].t, s[s.length-1].t || s[0].t+1);
+  if (note) note.textContent = `Total $${S.cost.cost.toFixed(2)} · ${S.cost.kwh.toFixed(2)} kWh · $${S.cost.rate.toFixed(2)}/kWh · trapezoidal estimate incl. mode & fan strength`;
+}
+function drawRunChart() {
+  const cv = $("#runChart"); if (!cv) return;
+  const s = (S.cost && S.cost.series) || [];
+  const css = getComputedStyle(document.body);
+  if (!s.length) { const { ctx, W } = chartCtx(cv, 150); chartEmpty(ctx, W, 150); return; }
+  const series = [{ color: css.getPropertyValue("--accent").trim(), pts: s.map(b=>[b.t, b.onFrac*100]), width: 2.2 }];
+  lineChart(cv, 150, series, 0, 100, [{v:0,label:"0%"},{v:50,label:"50%"},{v:100,label:"100%"}],
+    s[0].t, s[s.length-1].t || s[0].t+1);
+}
+function renderBudgetCard(c) {
+  const b = c.budget || { daily:0, action:"escalate", spent:0, stage:0 };
+  const pct = b.daily > 0 ? Math.min(100, b.spent/b.daily*100) : 0;
+  $("#budgetCard").innerHTML = `
+    <div class="chart-title" style="padding:0 0 10px">Daily budget</div>
+    <div class="row" style="flex-wrap:wrap">
+      <input type="number" step="0.5" min="0" id="budgetIn" value="${b.daily}" style="width:84px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
+      <span style="font-size:12px;color:var(--text2)">$ / day (0 = off)</span>
+      <select id="budgetAction" style="flex:1;min-width:150px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--text)">
+        <option value="warn" ${b.action==="warn"?"selected":""}>Warn only</option>
+        <option value="low" ${b.action==="low"?"selected":""}>Restrict to Low</option>
+        <option value="escalate" ${b.action==="escalate"?"selected":""}>Escalate: warn → Low → off</option>
+      </select>
+      <button class="btn small" id="budgetSave">Save</button>
+    </div>
+    <div class="cost-meta" style="margin-top:10px">Today $${b.spent.toFixed(2)}${b.daily>0?` of $${b.daily.toFixed(2)}`:""}${b.stage?` · action stage ${b.stage}`:""}</div>
+    ${b.daily>0?`<div style="height:6px;border-radius:99px;background:var(--input);margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:${pct>=100?"var(--danger)":pct>=80?"var(--warn)":"var(--accent)"}"></i></div>`:""}`;
+  $("#budgetSave").onclick = async () => {
+    const daily = Number($("#budgetIn").value) || 0;
+    const action = $("#budgetAction").value;
+    await api("/api/settings","POST",{config:{budgetDaily:daily, budgetAction:action}}).catch(()=>{});
+    toast(daily>0 ? `Daily budget $${daily.toFixed(2)} (${action})` : "Daily budget off", "i-check");
+    loadStats();
+  };
+}
+function renderCompareCard(c) {
+  const cp = c.compare || {};
+  const row = (label, cur, prev, pct) => {
+    if (pct == null) return `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">${label}</div><div class="s">${prev>0?"not enough data":"no prior data"}</div></div></div>`;
+    const up = pct > 0;
+    return `<div class="set-row" style="border:none;padding:8px 4px">
+      <div class="lbl"><div class="t">${label}</div><div class="s">${cur.toFixed(2)} kWh vs ${prev.toFixed(2)} kWh</div></div>
+      <div class="trend ${up?"up":"down"}" style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px;color:${up?"var(--danger)":"var(--ok)"}">${icon(up?"i-up":"i-down","width:16px;height:16px")}${up?"+":""}${pct}%</div>
+    </div>`;
+  };
+  $("#compareCard").innerHTML = `
+    <div class="chart-title" style="padding:0 0 6px">Historical comparison</div>
+    ${row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday)}
+    ${cp.weekAvailable ? row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek)
+      : `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">This week vs last week</div><div class="s">Available once a full week of history exists</div></div></div>`}`;
+}
+function chartCtx(cv, H) {
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const W = cv.offsetWidth || 340;
+  cv.style.height = H + "px";
+  cv.width = W*dpr; cv.height = H*dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  return { ctx, W, H };
+}
+function chartEmpty(ctx, W, H) {
+  const css = getComputedStyle(document.body);
+  ctx.fillStyle = css.getPropertyValue("--text3");
+  ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("No data for this range yet", W/2, H/2);
+}
+function renderCost(c) {
+  const span = S.date ? S.date : (S.range <= 24 ? `${S.range}h` : `${S.range/24}d`);
+  $("#costCard").innerHTML = `
+    <div class="cost-top">
+      <div>
+        <div class="cost-big">$${c.cost.toFixed(2)} <small>est. last ${span}</small></div>
+        <div class="cost-meta">${c.kwh.toFixed(2)} kWh · $${c.rate.toFixed(2)}/kWh · estimated from logged runtime & load</div>
+      </div>
+      <div class="cost-live"><div class="w">${c.currentW} W</div><div class="l">drawing now</div></div>
+    </div>
+    <select id="modelSel" title="System model for estimates">
+      ${c.models.map(m=>`<option value="${m.id}" ${m.id===c.model?"selected":""}>${esc(m.label)}</option>`).join("")}
+    </select>
+    <div class="row" style="margin-top:8px">
+      <span style="font-size:12px;color:var(--text2);flex:none">$ per kWh</span>
+      <input type="number" step="0.01" min="0.01" max="2" id="rateIn" value="${c.rate}" style="width:84px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
+      <button class="btn small" id="rateSave">Apply</button>
+    </div>
+    ${c.model==="custom"?`<div class="row" style="margin-top:8px">
+      <input type="number" step="0.1" min="0.5" max="12" id="customKw" value="${c.customKw}" style="width:90px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
+      <span style="font-size:12px;color:var(--text2)">kW rated input</span>
+      <button class="btn small" id="kwSave">Apply</button>
+    </div>`:""}`;
+  $("#modelSel").onchange = async e => {
+    await api("/api/settings","POST",{config:{model:e.target.value}}).catch(()=>{});
+    loadStats();
+  };
+  $("#rateSave").onclick = async () => {
+    const r = Number($("#rateIn").value);
+    if (!(r > 0)) { toast("Enter a valid $/kWh rate", "i-info"); return; }
+    await api("/api/settings","POST",{config:{rate:r}}).catch(()=>{});
+    toast(`Rate set to $${r.toFixed(2)}/kWh`, "i-check");
+    loadStats();
+  };
+  const ks = $("#kwSave");
+  if (ks) ks.onclick = async () => {
+    await api("/api/settings","POST",{config:{customKw:Number($("#customKw").value)||3}}).catch(()=>{});
+    loadStats();
+  };
+}
+function chartSeries() {
+  const out = {};
+  for (const r of S.history) {
+    const a = r.ac && r.ac[AC]; if (!a) continue;
+    for (const id in a.zones||{}) {
+      const m = a.zones[id].m;
+      if (m==null || m===0) continue;
+      (out[id] = out[id]||[]).push({ t:r.t, v:m, s:a.zones[id].s });
+    }
+  }
+  return out;
+}
+function renderLegend() {
+  const series = chartSeries();
+  $("#legend").innerHTML = zoneIds().filter(id=>series[id]).map(id =>
+    `<button class="chip ${S.legendOff[id]?"off":""}" data-lg="${id}"><span class="swatch" style="background:${zColor(id)}"></span>${esc(zName(id))}</button>`).join("") ||
+    `<span style="font-size:12px;color:var(--text3);padding:6px">No logged data yet — snapshots start within a minute of the server running.</span>`;
+  $$("#legend [data-lg]").forEach(c => c.onclick = () => {
+    S.legendOff[c.dataset.lg] = !S.legendOff[c.dataset.lg];
+    renderLegend(); drawChart();
+  });
+}
+function drawChart() {
+  const cv = $("#chart"); if (!cv) return;
+  const dpr = Math.min(window.devicePixelRatio||1,2);
+  const W = cv.offsetWidth||340, H = 260;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const series = chartSeries();
+  const ids = Object.keys(series).filter(id=>!S.legendOff[id]);
+  const padL = 34, padR = 10, padT = 12, padB = 24;
+  const all = ids.flatMap(id=>series[id].map(p=>p.v));
+  if (showTargets) for (const id of ids) for (const p of series[id]) if (p.s!=null) all.push(p.s);
+  if (!all.length) {
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--text3");
+    ctx.font = "13px -apple-system,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("No data for this range yet", W/2, H/2);
+    return;
+  }
+  let min = Math.floor(Math.min(...all)-.5), max = Math.ceil(Math.max(...all)+.5);
+  if (max-min < 2) { max += 1; min -= 1; }
+  const t0 = S.history[0].t, t1 = S.history[S.history.length-1].t || t0+1;
+  const X = t => padL + (t-t0)/Math.max(t1-t0,1)*(W-padL-padR);
+  const Y = v => padT + (max-v)/(max-min)*(H-padT-padB);
+  const css = getComputedStyle(document.body);
+  const gridC = css.getPropertyValue("--border").trim() || "rgba(128,128,128,.2)";
+  const textC = css.getPropertyValue("--text3").trim() || "#888";
+  ctx.font = "10.5px -apple-system,sans-serif";
+  const steps = 4;
+  for (let i=0;i<=steps;i++) {
+    const v = min + (max-min)*i/steps, y = Y(v);
+    ctx.strokeStyle = gridC; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke();
+    ctx.fillStyle = textC; ctx.textAlign = "right";
+    ctx.fillText(v.toFixed(1)+"°", padL-6, y+3.5);
+  }
+  ctx.textAlign = "center";
+  const ticks = 4;
+  for (let i=0;i<=ticks;i++) {
+    const t = t0 + (t1-t0)*i/ticks;
+    const d = new Date(t*1000);
+    const lbl = spanHours()<=24 ? d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString([],{weekday:"short"})+" "+d.toLocaleTimeString([],{hour:"2-digit"});
+    ctx.fillStyle = textC;
+    ctx.fillText(lbl, Math.min(W-padR-20, Math.max(padL+18, X(t))), H-8);
+  }
+  for (const id of ids) {
+    const pts = series[id], col = zColor(id);
+    ctx.beginPath();
+    pts.forEach((p,j)=> j?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v)));
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+    if (showTargets) {
+      ctx.beginPath(); ctx.setLineDash([4,4]);
+      pts.forEach((p,j)=> p.s!=null && (j?ctx.lineTo(X(p.t),Y(p.s)):ctx.moveTo(X(p.t),Y(p.s))));
+      ctx.strokeStyle = col; ctx.globalAlpha = .45; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+  }
+  if (chartHover != null && S.history[chartHover]) {
+    const r = S.history[chartHover], x = X(r.t);
+    ctx.strokeStyle = textC; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(x,padT); ctx.lineTo(x,H-padB); ctx.stroke(); ctx.setLineDash([]);
+    const a = r.ac && r.ac[AC];
+    if (a) for (const id of ids) {
+      const z = a.zones && a.zones[id];
+      if (z && z.m) { ctx.beginPath(); ctx.arc(x,Y(z.m),3.4,0,6.29); ctx.fillStyle = zColor(id); ctx.fill(); }
+    }
+    const d = new Date(r.t*1000);
+    const lbl = d.toLocaleString([],{weekday:"short",hour:"2-digit",minute:"2-digit"});
+    ctx.font = "600 11px -apple-system,sans-serif";
+    const tw = ctx.measureText(lbl).width + 16;
+    const bx = Math.min(W-padR-tw, Math.max(padL, x-tw/2));
+    ctx.fillStyle = css.getPropertyValue("--card-solid").trim() || "#111";
+    ctx.strokeStyle = gridC;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, padT, tw, 20, 8); else ctx.rect(bx, padT, tw, 20);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = css.getPropertyValue("--text").trim() || "#fff"; ctx.textAlign = "center";
+    ctx.fillText(lbl, bx+tw/2, padT+13.5);
+  }
+}
+$("#chart").addEventListener("pointermove", ev => {
+  if (!S.history.length) return;
+  const r = $("#chart").getBoundingClientRect();
+  const frac = (ev.clientX - r.left - 34) / Math.max(r.width-44,1);
+  chartHover = Math.max(0, Math.min(S.history.length-1, Math.round(frac*(S.history.length-1))));
+  drawChart();
+});
+$("#chart").addEventListener("pointerleave", () => { chartHover = null; drawChart(); });
+function renderAnalytics() {
+  const an = S.analytics;
+  if (!an || !an.zones) { $("#analyticsGrid").innerHTML = ""; return; }
+  $("#analyticsGrid").innerHTML = zoneIds().filter(id=>an.zones[id]).map(id => {
+    const z = an.zones[id];
+    const tr = z.trendPerHour;
+    const cls = tr==null?"flat":tr>0.15?"up":tr<-0.15?"down":"flat";
+    const ic = cls==="up"?"i-up":cls==="down"?"i-down":"i-flat";
+    const trTxt = tr==null?"steady":`${tr>0?"+":""}${tr}°/h`;
+    return `<div class="card an-card" style="border-left:3px solid ${zColor(id)}">
+      <div class="zn">${esc(zName(id))}</div>
+      <div class="cur">${Number(z.current).toFixed(1)}°</div>
+      <div class="rng">avg ${z.avg}° · ${z.min}–${z.max}°</div>
+      <div class="trend ${cls}">${icon(ic)}${trTxt}</div>
+    </div>`;
+  }).join("");
+}
+/* export/share live in Settings now */
+
+/* ============================= SETTINGS ============================= */
+let updPollTimer = null;
+function updText(u) {
+  if (!u) return "Version info unavailable";
+  if (!u.git) return "Not a git install — updates arrive via file transfer";
+  const ver = `${u.branch} · ${u.commit}${u.commitDate ? " · " + u.commitDate : ""}`;
+  if (u.checking) return "Checking GitHub… · " + ver;
+  return (u.lastResult ? u.lastResult + " · " : "") + ver;
+}
+async function loadUpdateStatus() {
+  try {
+    const u = await api("/api/update/status");
+    const el = $("#updSub"); if (el) el.textContent = updText(u);
+    const b = $("#updCheck"); if (b) b.disabled = !!u.checking;
+    return u;
+  } catch(e) { return null; }
+}
+function pollUpdateStatus() {
+  clearInterval(updPollTimer);
+  let tries = 0;
+  updPollTimer = setInterval(async () => {
+    const u = await loadUpdateStatus();
+    if (++tries > 80) { clearInterval(updPollTimer); return; }
+    if (!u) { const el = $("#updSub"); if (el) el.textContent = "Updating — the app will reload itself…"; return; }
+    if (!u.checking) { clearInterval(updPollTimer); toast(u.lastResult || "Up to date", "i-refresh"); }
+  }, 1500);
+}
+function renderSettings() {
+  const ae = document.activeElement;
+  if (ae && ($("#settingsCard").contains(ae) || $("#sysCard").contains(ae) || $("#connCard").contains(ae))) return;
+  const cfg = S.settings.config || {}, ui = S.settings.ui || {};
+  const theme = localThemePref();
+  const sun = (S.state && S.state.sun) || {};
+  const fmtSun = ts => ts ? new Date(ts*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "—";
+  const inStyle = "background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text);outline:none";
+  $("#settingsCard").innerHTML = `
+    <div class="set-row">${icon("i-moon","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Appearance</div><div class="s">Auto = dark 10 pm – 4 am, light otherwise</div></div>
+      <div class="op-toggle"><button data-th="light" class="${theme==="light"?"on":""}">Light</button><button data-th="dark" class="${theme==="dark"?"on":""}">Dark</button><button data-th="auto" class="${theme==="auto"?"on":""}">Auto</button></div>
+    </div>
+    <div class="set-row">${icon("i-home","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Home name</div><div class="s">Shown at the top of the app and on the connect screen</div>
+        <div class="row" style="margin-top:8px"><input id="homeNameIn" type="text" maxlength="24" value="${esc(cfg.homeName||"MyHome")}" style="${inStyle};flex:1;min-width:0"><button class="btn small" id="homeNameSave">Save</button></div>
+      </div>
+    </div>
+    <div class="set-row">${icon("i-chart","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Show house average</div><div class="s">Display the average of all sensor rooms instead of the main room's temperature</div></div>
+      <button class="switch ${ui.showAverage?"on":""}" id="avgSw"></button>
+    </div>
+    <div class="set-row">${icon("i-sun","width:19px;height:19px;color:var(--warn)")}
+      <div class="lbl"><div class="t">Location</div>
+        <div class="s">Sunrise ${fmtSun(sun.sunrise)} · Sunset ${fmtSun(sun.sunset)}${cfg.locSource?` · ${{device:"device GPS",ip:"network",manual:"manual entry",default:"Brisbane default"}[cfg.locSource]||cfg.locSource}`:""}</div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          <input type="number" data-plain step="0.0001" id="latIn" placeholder="Latitude" value="${cfg.lat??""}" style="${inStyle};width:104px">
+          <input type="number" data-plain step="0.0001" id="lonIn" placeholder="Longitude" value="${cfg.lon??""}" style="${inStyle};width:104px">
+          <button class="btn small" id="locSave">Save</button>
+          <button class="btn small" id="locAuto">${icon("i-refresh")}Auto</button>
+        </div>
+      </div>
+    </div>
+    <div class="set-row">${icon("i-share","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Share BetterAir</div><div class="s">Send the address to another device on this network</div></div>
+      <button class="btn small" id="shareApp">Share</button>
+    </div>
+    <div class="set-row">${icon("i-download","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Export temperature CSV</div><div class="s">Download the logged history for the selected Insights range</div></div>
+      <button class="btn small" id="exportCsvBtn">Export</button>
+    </div>
+    <div class="set-row">${icon("i-refresh","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Auto-update</div><div class="s" id="updSub">Loading version…</div>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="updCheck">${icon("i-refresh")}Check now</button></div>
+      </div>
+      <button class="switch ${cfg.autoUpdate!==false?"on":""}" id="updSw"></button>
+    </div>`;
+  $$("#settingsCard [data-th]").forEach(b => b.onclick = () => {
+    try { localStorage.setItem("ba-theme-pref", b.dataset.th); } catch(e){}
+    applyTheme(resolveTheme());
+    renderSettings();
+  });
+  $("#exportCsvBtn").onclick = () => { window.open(`/api/history.csv?${statsQuery()}`, "_blank"); };
+  $("#homeNameSave").onclick = async () => {
+    const name = $("#homeNameIn").value.trim() || "MyHome";
+    S.settings.config.homeName = name;
+    await api("/api/settings","POST",{config:{homeName:name}}).catch(()=>{});
+    $("#homeTitle").textContent = name; $("#bootTitle").textContent = name;
+    toast("Home renamed", "i-check");
+  };
+  $("#avgSw").onclick = async () => {
+    S.settings.ui.showAverage = !ui.showAverage;
+    await api("/api/settings","POST",{ui:{showAverage:S.settings.ui.showAverage}}).catch(()=>{});
+    renderSettings(); renderHome();
+  };
+  $("#locSave").onclick = async () => {
+    const lat = parseFloat($("#latIn").value), lon = parseFloat($("#lonIn").value);
+    if (isNaN(lat)||isNaN(lon)) { toast("Enter both latitude and longitude","i-info"); return; }
+    await api("/api/settings","POST",{config:{lat,lon,locSource:"manual"}}).catch(()=>{});
+    S.settings.config = Object.assign({}, S.settings.config, {lat,lon,locSource:"manual"});
+    toast("Location saved — sun triggers enabled","i-sun");
+    S.state = await api("/api/state").catch(()=>S.state);
+    renderSettings();
+  };
+  $("#locAuto").onclick = () => { toast("Getting location…","i-sun"); maybeGeolocate(true); };
+  $("#shareApp").onclick = async () => {
+    try { if (navigator.share) await navigator.share({title:"BetterAir",url:location.origin});
+      else { await navigator.clipboard.writeText(location.origin); toast("Link copied","i-link"); } } catch(e){}
+  };
+  $("#updSw").onclick = async () => {
+    const on = !(S.settings.config.autoUpdate !== false);
+    S.settings.config.autoUpdate = on;
+    $("#updSw").classList.toggle("on", on);
+    await api("/api/settings","POST",{config:{autoUpdate:on}}).catch(()=>{});
+  };
+  $("#updCheck").onclick = async () => {
+    $("#updCheck").disabled = true;
+    await api("/api/update/check","POST").catch(()=>{});
+    pollUpdateStatus();
+  };
+  loadUpdateStatus();
+  // system card
+  const i = info(), z = zones();
+  const sensorIds = zoneIds().filter(id => z[id].type !== 0);
+  let rows = "";
+  if (sensorIds.length) rows += `
+    <div class="set-row">${icon("i-star","width:19px;height:19px;color:var(--warn)")}
+      <div class="lbl"><div class="t">Main room (myZone)</div><div class="s">The room the system watches — or tap a room's temperature in Rooms</div></div>
+      <select id="myZoneSel" style="${inStyle};max-width:150px">
+        ${sensorIds.map(id=>`<option value="${z[id].number}" ${z[id].number===i.myZone?"selected":""}>${esc(z[id].name)}</option>`).join("")}
+      </select>
+    </div>`;
+  else rows += `
+    <div class="set-row">${icon("i-star","width:19px;height:19px;color:var(--text3)")}
+      <div class="lbl"><div class="t">No main room</div><div class="s">No rooms have temperature sensors — the system uses its own target and all rooms are airflow zones</div></div>
+    </div>`;
+  if ("quietNightModeEnabled" in i) rows += `
+    <div class="set-row">${icon("i-moon","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Quiet night mode</div><div class="s">Reduced outdoor unit noise${i.quietNightModeIsRunning?" · running now":""}</div></div>
+      <button class="switch ${i.quietNightModeEnabled?"on":""}" id="quietSw"></button>
+    </div>`;
+  if (i.filterCleanStatus) rows += `
+    <div class="set-row">${icon("i-filter","width:19px;height:19px;color:var(--warn)")}
+      <div class="lbl"><div class="t" style="color:var(--warn)">Filter needs cleaning</div><div class="s">Check the return air filter</div></div>
+    </div>`;
+  if (i.airconErrorCode) rows += `
+    <div class="set-row">${icon("i-info","width:19px;height:19px;color:var(--danger)")}
+      <div class="lbl"><div class="t" style="color:var(--danger)">Error ${esc(i.airconErrorCode)}</div><div class="s">Reported by the air conditioner</div></div>
+    </div>`;
+  rows += `<div class="set-row" style="border:none">${icon("i-info","width:19px;height:19px;color:var(--text3)")}
+    <div class="lbl"><div class="s">${esc((S.state.data.system||{}).sysType||"")} · ${esc(i.name||"AC")} · firmware ${esc(String(i.cbFWRevMajor||"?"))}.${esc(String(i.cbFWRevMinor||"?"))}</div></div></div>`;
+  $("#sysCard").innerHTML = rows;
+  const mzSel = $("#myZoneSel");
+  if (mzSel) mzSel.onchange = e => set({ [AC]: { info: { myZone: Number(e.target.value) } } });
+  const q = $("#quietSw"); if (q) q.onclick = () => set({ [AC]: { info: { quietNightModeEnabled: !info().quietNightModeEnabled } } });
+  // connection card
+  const st = S.state || {};
+  $("#connCard").innerHTML = `
+    <div class="set-row">${icon("i-link","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">${st.demo?"Demo mode":st.connected?"Connected":"Not connected"}</div>
+        <div class="s">${st.demo?"Simulated system from myplace.json — run without --demo on the tablet":st.connected?`Advantage Air controller at ${esc(st.deviceIp||"")}:2025 · polled every 4s`:esc(st.lastError||"Searching…")}</div>
+      </div>
+      ${st.demo?"":`<button class="btn small" id="rescanBtn">${icon("i-refresh")}Rescan</button>`}
+    </div>
+    ${st.demo?"":`<div class="set-row" style="border:none">${icon("i-edit","width:19px;height:19px;color:var(--text3)")}
+      <div class="lbl"><div class="t">Change controller address</div><div class="s">Opens the connect screen with manual IP entry</div></div>
+      <button class="btn small" id="manualIpBtn">Enter IP</button>
+    </div>`}`;
+  const rs = $("#rescanBtn");
+  if (rs) rs.onclick = async () => { await api("/api/discover","POST").catch(()=>{}); toast("Scanning the network…","i-refresh"); };
+  const mi = $("#manualIpBtn");
+  if (mi) mi.onclick = () => { showBoot("Enter the controller's IP address"); $("#bootManual").style.display = ""; $("#bootSpin").style.display = "none"; clearTimeout(bootTimer); };
+}
+
+/* ============================= INIT ============================= */
+(async function init() {
+  applyTheme(resolveTheme());   // per-device preference (light default, auto dark 10pm-4am)
+  buildSegs(); sizeAirflow();
+  $("#main").classList.add("lock");   // home is the initial view and must not scroll
+  requestAnimationFrame(airflowLoop);
+  showBoot("Connecting to your Advantage Air system…");
+  try {
+    const [st, pr, au, se] = await Promise.all([
+      api("/api/state"), api("/api/presets"), api("/api/automations"), api("/api/settings"),
+    ]);
+    S.state = st; S.presets = pr; S.autos = au.automations||{}; S.autoLog = au.log||[]; S.settings = se;
+    applyTheme(resolveTheme());
+    renderAll();
+  } catch(e){}
+  connectWS();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost","127.0.0.1"].includes(location.hostname))) {
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(()=>{});
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!swReloaded) { swReloaded = true; location.reload(); }
+    });
+  }
+  // bust back/forward cache so a restored page never shows a stale bundle
+  window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+})();
+</script>
+</body>
+</html>

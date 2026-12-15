@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BetterAir — Tablet Setup</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#16202a; --sub:#5b6b7b;
+    --line:#e3e8ee; --accent:#0a84ff; --accent-ink:#ffffff;
+    --code-bg:#0f1720; --code-ink:#d7e3f0; --ok:#1f9d55; --warn:#e5484d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:20px 16px 60px;line-height:1.5}
+  .wrap{max-width:640px;margin:0 auto}
+  h1{font-size:22px;margin-bottom:4px}
+  h2{font-size:17px;margin:26px 0 10px}
+  .sub{color:var(--sub);font-size:14px;margin-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .step-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .num{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .step-title{font-weight:600;font-size:16px}
+  .note{color:var(--sub);font-size:13px;margin-bottom:10px}
+  .cmd{position:relative;background:var(--code-bg);border-radius:10px;padding:12px 12px 12px 14px;margin-bottom:8px}
+  .cmd pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:var(--code-ink);white-space:pre-wrap;word-break:break-all;padding-right:74px}
+  .copy{position:absolute;top:8px;right:8px;border:none;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:600;padding:6px 12px;cursor:pointer}
+  .copy.done{background:var(--ok)}
+  .copy-all{display:block;width:100%;border:none;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;font-weight:600;padding:13px;cursor:pointer;margin:4px 0 18px}
+  .copy-all.done{background:var(--ok)}
+  a.applink{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:10px 16px;font-size:14px}
+  .tip{font-size:13px;color:var(--sub);border-left:3px solid var(--accent);padding-left:10px;margin-top:6px}
+  .tip.warn{border-left-color:var(--warn)}
+  code.inline{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  ol.substeps{margin:6px 0 4px 20px;font-size:13.5px;color:var(--ink)}
+  ol.substeps li{margin-bottom:7px}
+  a{color:var(--accent)}
+  .mode{display:none}
+  .mode.on{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BetterAir tablet setup</h1>
+  <div class="sub" id="pageSub">Run these in <b>Termux</b> on the Android tablet, in order. Tap <b>Copy</b>, then paste into Termux (long-press → Paste) and press Enter.</div>
+
+  <!-- ================= GIT MODE (GitHub Pages / public) ================= -->
+  <div class="mode" id="modeGit">
+    <button class="copy-all" data-all="git">Copy all setup commands (steps 3–5)</button>
+
+    <div class="card">
+      <div class="step-head"><div class="num">1</div><div class="step-title">Install Termux</div></div>
+      <div class="note">Termux is a free terminal app. Get it from <b>GitHub</b> — the Play Store build is outdated, don't use it.</div>
+      <ol class="substeps">
+        <li>On the tablet, open <b>Chrome</b> and go to <a href="https://github.com/termux/termux-app/releases" target="_blank" rel="noopener">github.com/termux/termux-app/releases</a>.</li>
+        <li>Open the latest release → expand <b>Assets</b> → download the file ending in <b><code class="inline">_universal.apk</code></b>. "Universal" works on every device.</li>
+        <li>Chrome warns <i>"This type of file can harm your device"</i> — it says that for every APK. Tap <b>Download anyway</b>.</li>
+        <li>Open the downloaded file (Chrome's download bar, or the Files app). If Android says installs aren't allowed: tap <b>Settings</b> on the prompt → turn on <b>Allow from this source</b> → go back → <b>Install</b>.</li>
+        <li><b>"Blocked by Play Protect"?</b> Tap <b>More details → Install anyway</b>. Play Protect flags all sideloaded apps; Termux from official GitHub is safe.</li>
+        <li>No prompt at all? <b>Settings → Apps → Chrome → Install unknown apps</b> → enable, then open the APK again. APKs install with Android's normal package installer — never "inside" Termux.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">2</div><div class="step-title">Install Termux:Boot (recommended)</div></div>
+      <div class="note">Makes BetterAir start automatically on every reboot — install it, open it once, done forever.</div>
+      <ol class="substeps">
+        <li>Chrome → <a href="https://github.com/termux/termux-boot/releases" target="_blank" rel="noopener">github.com/termux/termux-boot/releases</a> → latest release → <b>Assets</b> → download the <b>.apk</b>.</li>
+        <li>Install it the same way as step 1 (Download anyway → Allow from this source → Install; Play Protect → More details → Install anyway). <b>Must be from GitHub, same as Termux</b> — add-ons are signature-matched and won't pair with F-Droid builds.</li>
+        <li><b>Open Termux:Boot once.</b> The screen is basically empty — that's normal; opening it is what registers it.</li>
+        <li><b>Settings → Apps → Termux:Boot → Battery → Unrestricted</b>.</li>
+      </ol>
+      <div class="tip">Skipping this is fine: BetterAir still auto-starts whenever Termux opens — after a reboot you'd just open Termux once.</div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">3</div><div class="step-title">Download BetterAir</div></div>
+      <div class="note">Clones the app straight from GitHub — no computer needed.</div>
+      <div class="cmd"><pre id="g1"></pre><button class="copy" data-c="g1">Copy</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">4</div><div class="step-title">One-time setup</div></div>
+      <div class="note">Installs Python + dependencies and autostart. Takes a few minutes.</div>
+      <div class="cmd"><pre id="g2"></pre><button class="copy" data-c="g2">Copy</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">5</div><div class="step-title">Start the server</div></div>
+      <div class="note">The terminal looks idle while it runs — that's normal. Swipe from the left edge → New session for another prompt.</div>
+      <div class="cmd"><pre id="g3"></pre><button class="copy" data-c="g3">Copy</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">6</div><div class="step-title">Open the app</div></div>
+      <div class="note">On the tablet itself, or any phone on the same Wi-Fi. Then Add to Home Screen.</div>
+      <a class="applink" href="http://127.0.0.1:8080">Open BetterAir (on this tablet) — http://127.0.0.1:8080</a>
+      <div class="tip">From a phone, use <b>http://&lt;tablet-ip&gt;:8080</b> — find the tablet's IP in Android <b>Settings → About tablet → Status</b> (or your router's device list).</div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">7</div><div class="step-title">Make it permanent</div></div>
+      <div class="note">On the tablet: <b>Settings → Apps → Termux → Battery → Unrestricted / Don't optimize</b>. Keep it plugged in — the screen can be off. Give the tablet a static IP / DHCP reservation in your router so the address never changes.</div>
+      <div class="tip">Updates are automatic: BetterAir checks GitHub every night at <b>midnight</b> and updates itself (toggle in the app: <b>Settings → Auto-update</b>). No internet that night? It just skips and tries again the next night.</div>
+    </div>
+  </div>
+
+  <!-- ================= LAN MODE (served from a computer) ================= -->
+  <div class="mode" id="modeLan">
+    <button class="copy-all" data-all="lan">Copy all setup commands (steps 1–3)</button>
+
+    <div class="card">
+      <div class="step-head"><div class="num">1</div><div class="step-title">Download &amp; extract</div></div>
+      <div class="note">Pulls the app from this computer into Termux. (No computer? Use the <a href="https://guyboy1.github.io/BetterAir/setup.html">GitHub setup page</a> instead — it installs straight from GitHub.)</div>
+      <div class="cmd"><pre id="c1"></pre><button class="copy" data-c="c1">Copy</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">2</div><div class="step-title">One-time setup</div></div>
+      <div class="note">Installs Python + dependencies and autostart. Takes a few minutes.</div>
+      <div class="cmd"><pre id="c2"></pre><button class="copy" data-c="c2">Copy</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">3</div><div class="step-title">Start the server</div></div>
+      <div class="note">The terminal looks idle while it runs — that's normal. Swipe from the left edge → New session for another prompt.</div>
+      <div class="cmd"><pre id="c3"></pre><button class="copy" data-c="c3">Copy</button></div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">4</div><div class="step-title">Open the app</div></div>
+      <div class="note">On the tablet itself, or any phone on the same Wi-Fi. Then Add to Home Screen.</div>
+      <a class="applink" href="http://127.0.0.1:8080">Open BetterAir (on this tablet) — http://127.0.0.1:8080</a>
+      <div class="tip">From a phone, use <b>http://&lt;tablet-ip&gt;:8080</b> — find the tablet's IP in Android <b>Settings → About tablet → Status</b> (or your router's device list).</div>
+    </div>
+
+    <div class="card">
+      <div class="step-head"><div class="num">5</div><div class="step-title">Make it permanent</div></div>
+      <div class="note">On the tablet: <b>Settings → Apps → Termux → Battery → Unrestricted / Don't optimize</b>. Keep it plugged in. The server auto-starts whenever Termux opens (and on boot if Termux:Boot is installed).</div>
+      <div class="tip">Optional but sweet: install <b>Termux:Boot</b> from <a href="https://github.com/termux/termux-boot/releases" target="_blank" rel="noopener">github.com/termux/termux-boot/releases</a> (same source as your Termux — GitHub ↔ GitHub), then <b>open it once and you're done forever</b>. Give Termux:Boot Battery → Unrestricted too. Full steps in the README.</div>
+      <div class="note" style="margin-top:8px">Once the tablet is serving the app, stop the computer's servers so automations don't run twice. On Mac/Linux run this in a terminal; on Windows just close the setup-server window:</div>
+      <div class="cmd"><pre id="c5"></pre><button class="copy" data-c="c5">Copy</button></div>
+    </div>
+  </div>
+
+  <!-- ================= ADVANCED / TROUBLESHOOTING ================= -->
+  <h2>Advanced &amp; troubleshooting</h2>
+
+  <div class="card">
+    <div class="step-head"><div class="num" style="background:var(--warn)">!</div><div class="step-title">Bug fix — "Installing pip is forbidden"</div></div>
+    <div class="note">If setup stopped with <code class="inline">ERROR: Installing pip is forbidden, this will break the python-pip package (termux)</code> — that's an old script line trying to upgrade pip, which Termux blocks. Nothing is broken and nothing needs reinstalling. Run this to remove the bad line and re-run the setup:</div>
+    <div class="cmd"><pre id="x1"></pre><button class="copy" data-c="x1">Copy</button></div>
+    <div class="tip">It should now finish with "Setup complete." Then continue with the Start step.</div>
+  </div>
+
+  <div class="card">
+    <div class="step-head"><div class="num" style="background:var(--ink)">⇄</div><div class="step-title">Want to replace a locally-installed version with the GitHub version?</div></div>
+    <div class="note">Already running BetterAir from a computer transfer? Switch it to the GitHub version — <b>your scenes, automations, settings and history all carry over</b> (they live in <code class="inline">data/</code>, which gets moved in the middle step). Nothing is deleted; the old folder is kept as a backup.</div>
+    <div class="cmd"><pre id="x2"></pre><button class="copy" data-c="x2">Copy</button></div>
+    <div class="tip">Open the app and check everything looks right. Only then, optionally remove the backup:</div>
+    <div class="cmd"><pre id="x3"></pre><button class="copy" data-c="x3">Copy</button></div>
+    <div class="tip">From now on BetterAir updates itself from GitHub every night at midnight (Settings → Auto-update).</div>
+  </div>
+
+  <div class="card">
+    <div class="step-head"><div class="num" style="background:var(--warn)">✕</div><div class="step-title">Uninstall BetterAir</div></div>
+    <div class="note">Stops the server and removes autostart. <b>Your MyPlace system is untouched</b> — the original MyPlace app keeps working exactly as before.</div>
+    <div class="cmd"><pre id="x4"></pre><button class="copy" data-c="x4">Copy</button></div>
+    <div class="note">Optional — also delete the app and its data (scenes, automations, temperature history). <b>Back up first if you might want it back</b>: copy the <code class="inline">~/BetterAir/data</code> folder somewhere safe.</div>
+    <div class="cmd"><pre id="x5"></pre><button class="copy" data-c="x5">Copy</button></div>
+    <div class="tip">Finally, uninstall the <b>Termux</b> and <b>Termux:Boot</b> apps themselves via Android <b>Settings → Apps</b> if you no longer want them.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var REPO = "https://github.com/Guyboy1/BetterAir.git";
+  var h = location.hostname || "";
+  var lan = /^192\.168\./.test(h) || /^10\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+            h === "localhost" || h === "127.0.0.1" || /\.local$/.test(h);
+  document.getElementById(lan ? "modeLan" : "modeGit").classList.add("on");
+  if (!lan) {
+    document.getElementById("pageSub").innerHTML =
+      "Everything happens on the tablet — no computer needed. Steps 1–2 install Termux; steps 3–5 are commands: tap <b>Copy</b>, paste into Termux (long-press → Paste), press Enter.";
+  }
+
+  var base = "http://" + (h || "localhost") + ":" + (location.port || "8000");
+  var cmds = {
+    g1: "pkg update -y\npkg install -y git\ncd ~\ngit clone " + REPO,
+    g2: "cd ~/BetterAir\nsh setup-termux.sh",
+    g3: "sh start-betterair.sh",
+    c1: "cd ~\ncurl -O " + base + "/betterair-transfer.tar.gz\ntar xzf betterair-transfer.tar.gz",
+    c2: "cd ~/BetterAir\nsh setup-termux.sh",
+    c3: "sh start-betterair.sh",
+    c5: 'pkill -f "server.py"\npkill -f "http.server 8000"',
+    x1: "cd ~/BetterAir\nsed -i '/pip install --upgrade pip/d' setup-termux.sh\nsh setup-termux.sh",
+    x2: 'pkill -f "server.py"\ncd ~\nmv BetterAir BetterAir-old\npkg install -y git\ngit clone ' + REPO + '\nmv BetterAir-old/data BetterAir/data\ncd BetterAir\nsh setup-termux.sh\nsh start-betterair.sh',
+    x3: "rm -rf ~/BetterAir-old",
+    x4: 'pkill -f "server.py"\nrm -f ~/.termux/boot/start-betterair.sh\nsed -i \'/# BetterAir autostart/,/^fi$/d\' ~/.bashrc ~/.profile',
+    x5: "rm -rf ~/BetterAir"
+  };
+  Object.keys(cmds).forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = cmds[id];
+  });
+
+  function copyText(text, btn, doneLabel){
+    function finish(ok){
+      if(!ok) return;
+      var old = btn.textContent;
+      btn.textContent = doneLabel || "Copied";
+      btn.classList.add("done");
+      setTimeout(function(){ btn.textContent = old; btn.classList.remove("done"); }, 1600);
+    }
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(function(){finish(true);}, function(){fallback();});
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch(e){}
+      document.body.removeChild(ta);
+      finish(ok);
+      if(!ok) alert("Copy failed — select the command text manually.");
+    }
+  }
+
+  document.querySelectorAll(".copy").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      copyText(cmds[btn.getAttribute("data-c")], btn);
+    });
+  });
+  document.querySelectorAll(".copy-all").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var ids = btn.getAttribute("data-all") === "git" ? ["g1","g2","g3"] : ["c1","c2","c3"];
+      copyText(ids.map(function(id){ return cmds[id]; }).join("\n"), this, "Copied all");
+    });
+  });
+})();
+</script>
+</body>
+</html>

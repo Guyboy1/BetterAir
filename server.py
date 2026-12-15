@@ -1437,6 +1437,17 @@ async def service_worker():
                         headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-store, max-age=0"})
 
 
+@app.get("/static/manifest.json")
+async def pwa_manifest(request: Request):
+    # Orientation per device class: Android phone Chrome UAs contain "Mobile",
+    # Android tablets don't. Tablets get landscape, phones stay portrait.
+    ua = request.headers.get("user-agent", "")
+    tablet = ("Android" in ua and "Mobile" not in ua) or "iPad" in ua or "Tablet" in ua
+    data = json.loads((STATIC / "manifest.json").read_text())
+    data["orientation"] = "landscape" if tablet else "portrait"
+    return JSONResponse(data, headers={"Cache-Control": "no-store, max-age=0"})
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 

@@ -2795,6 +2795,14 @@ function renderSettings() {
       if (!swReloaded) { swReloaded = true; location.reload(); }
     });
   }
+  // Orientation: tablets landscape, phones portrait. The manifest covers new
+  // installs; this lock also fixes already-installed apps (Android Chrome
+  // allows orientation lock in installed PWAs). Fails silently in browser tabs.
+  try {
+    const isTablet = Math.min(screen.width, screen.height) >= 600;
+    const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(isTablet ? "landscape" : "portrait");
+    if (p && p.catch) p.catch(()=>{});
+  } catch(e){}
   // bust back/forward cache so a restored page never shows a stale bundle
   window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 })();

@@ -216,6 +216,13 @@ context.md              # full project handoff for AI assistants
 - **Server dies on Android:** battery optimization is killing Termux — set it to Unrestricted.
 - **Stop everything:** `pkill -f "server.py"` and `pkill -f "http.server 8000"`.
 
+## Disclaimer
+
+- BetterAir is an **independent, unofficial project** — not affiliated with, endorsed by, or sponsored by Advantage Air or any other company. "MyPlace", "MyAir" and "Advantage Air" are trademarks of their respective owners, used here only to describe compatibility.
+- BetterAir contains **no Advantage Air code, assets or firmware**. It is an original interface that communicates with the local API of a controller you own, for interoperability purposes.
+- Provided **"as is", without warranty of any kind**. It controls real air-conditioning hardware — use at your own risk. Cost figures are estimates, not metered consumption.
+- Using a third-party interface may affect manufacturer warranty claims; check your warranty terms if that matters to you.
+
 ## Notes
 
 - Cost figures are **estimates** from logged runtime/load against typical rated input for the selected unit size — not metered consumption.

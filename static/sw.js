@@ -1,5 +1,5 @@
 /* BetterAir service worker — app shell cache, network-first for API */
-const CACHE = "betterair-v11";
+const CACHE = "betterair-v12";
 const SHELL = ["/", "/static/manifest.json", "/static/icon-192.png", "/static/icon-512.png"];
 
 self.addEventListener("install", (e) => {

@@ -1097,12 +1097,16 @@ def estimate_kw(ac: Dict[str, Any], spec: Dict[str, Any]) -> float:
 
 def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
     """Trapezoidal integration of estimated power over samples.
-    Returns (kwh, buckets, day_map). Averaging consecutive power estimates
-    tracks compressor ramping far better than step-holding each sample."""
+    Returns (kwh, buckets, day_map, zone_energy). Averaging consecutive power
+    estimates tracks compressor ramping far better than step-holding each sample.
+    zone_energy splits each interval's energy evenly across the rooms that were
+    open during it (energy with no open rooms stays unattributed system draw)."""
     kwh = 0.0
     buckets: Dict[int, Dict[str, Any]] = {}
     day_map: Dict[str, float] = {}
-    prev_t, prev_kw = None, None
+    zone_kwh: Dict[str, float] = {}
+    zone_buckets: Dict[str, Dict[int, float]] = {}
+    prev_t, prev_kw, prev_open = None, None, []
     for r in rows:
         ac = next(iter((r.get("ac") or {}).values()), None)
         if not ac:
@@ -1110,6 +1114,8 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
         kw = estimate_kw(ac, spec)
         info = ac.get("info") or ac
         on = 1 if info.get("state") == "on" else 0
+        open_ids = [zid for zid, z in (ac.get("zones") or {}).items()
+                    if z.get("open") == 1 or z.get("state") == "open"]
         if prev_t is not None:
             dt = min(r["t"] - prev_t, 180)
             if dt > 0:
@@ -1127,14 +1133,20 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
                 b["kwh"] += e
                 b["on"] += on
                 b["n"] += 1
-        prev_t, prev_kw = r["t"], kw
-    return kwh, buckets, day_map
+                if prev_open:
+                    share = e / len(prev_open)
+                    for zid in prev_open:
+                        zone_kwh[zid] = zone_kwh.get(zid, 0.0) + share
+                        zb = zone_buckets.setdefault(zid, {})
+                        zb[key] = zb.get(key, 0.0) + share
+        prev_t, prev_kw, prev_open = r["t"], kw, open_ids
+    return kwh, buckets, day_map, {"kwh": zone_kwh, "buckets": zone_buckets}
 
 
 def day_energy_map(days: int = 15) -> Dict[str, float]:
     spec = model_spec()
     rows = read_history(24 * days, 200000)
-    _, _, dm = integrate(rows, spec, False)
+    _, _, dm, _ = integrate(rows, spec, False)
     return dm
 
 
@@ -1144,11 +1156,20 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
     rate = float(config.get("rate", RATE) or RATE)
     rows = read_history(hours, 100000, date)
     hourly = bool(date) or hours <= 48
-    kwh, buckets, by_day = integrate(rows, spec, hourly)
+    kwh, buckets, by_day, zone_energy = integrate(rows, spec, hourly)
     series = [{"label": b["label"], "t": b["t"], "kwh": round(b["kwh"], 3),
                "cost": round(b["kwh"] * rate, 2),
                "onFrac": round(b["on"] / b["n"], 2) if b["n"] else 0}
               for _, b in sorted(buckets.items())]
+    bucket_keys = sorted(buckets.keys())
+    rooms = {
+        zid: {
+            "kwh": round(zk, 3), "cost": round(zk * rate, 2),
+            "series": [{"t": k, "cost": round(zone_energy["buckets"].get(zid, {}).get(k, 0.0) * rate, 3)}
+                       for k in bucket_keys],
+        }
+        for zid, zk in zone_energy["kwh"].items()
+    }
     # historical comparison (independent of selected range)
     dm = day_energy_map(15)
     today = date_today = datetime.now().date()
@@ -1169,7 +1190,7 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
         "customKw": config.get("customKw", 3.0),
         "models": [{"id": m["id"], "label": m["label"]} for m in MODELS],
         "days": [{"date": d, "kwh": round(v, 3), "cost": round(v * rate, 2)} for d, v in sorted(by_day.items())],
-        "series": series, "hourly": hourly,
+        "series": series, "hourly": hourly, "rooms": rooms,
         "hours": hours, "date": date,
         "todayCost": round(t_kwh * rate, 2), "todayKwh": round(t_kwh, 3),
         "compare": {
@@ -1203,7 +1224,7 @@ async def budget_loop() -> None:
                 continue
             rate = float(config.get("rate", RATE) or RATE)
             rows = read_history(24, 100000, today)
-            kwh, _, _ = integrate(rows, model_spec(), True)
+            kwh, _, _, _ = integrate(rows, model_spec(), True)
             spent = kwh * rate
             if action == "warn":
                 thresholds = [(1.0, 1)]

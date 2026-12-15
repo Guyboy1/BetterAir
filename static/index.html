@@ -57,6 +57,10 @@ input,select{font:inherit;color:inherit}
 ::-webkit-scrollbar{width:0;height:0}
 
 /* ============================= LAYOUT ============================= */
+/* Solid theme-coloured strip behind the status bar. On iOS 26+ installed PWAs
+   ignore theme-color / status-bar-style metas; a fixed element at the very top
+   (>=6px tall, full width) is what makes the status bar take the app's colour. */
+#statusBar{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),6px);background:var(--bg);z-index:30;pointer-events:none;transition:background .5s ease}
 #app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto}
 header{
   display:flex;align-items:center;gap:clamp(6px,2vw,10px);
@@ -584,6 +588,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 </style>
 </head>
 <body>
+<div id="statusBar"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <symbol id="i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3M3 12h13a3 3 0 1 1-3 3M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
@@ -733,33 +738,41 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       <div class="card cost-card" id="costCard"></div>
       <div class="card cost-card" id="budgetCard"></div>
       <div class="card cost-card" id="compareCard"></div>
-      <div class="card chart-card">
+      <div class="card chart-card" id="card-temp">
         <div class="chart-title">Temperature</div>
         <canvas id="chart"></canvas>
         <div class="legend" id="legend"></div>
       </div>
-      <div class="card chart-card">
+      <div class="card chart-card" id="card-usage">
         <div class="chart-title">Room usage</div>
         <canvas id="usageChart"></canvas>
         <div class="legend" id="usageLegend"></div>
       </div>
-      <div class="card chart-card">
+      <div class="card chart-card" id="card-mode">
         <div class="chart-title">Mode & fan</div>
         <canvas id="modeChart"></canvas>
         <div class="chart-note">Solid = mode · dashed = fan speed</div>
       </div>
-      <div class="card chart-card">
+      <div class="card chart-card" id="card-cost">
         <div class="chart-title">Cost</div>
         <canvas id="costChart"></canvas>
         <div class="chart-note" id="costNote"></div>
       </div>
-      <div class="card chart-card">
+      <div class="card chart-card" id="card-roomcost">
+        <div class="chart-title">Cost per room</div>
+        <canvas id="roomCostChart"></canvas>
+        <div class="legend" id="roomCostLegend"></div>
+        <div class="chart-note">Estimated cost split evenly across the rooms that were open</div>
+      </div>
+      <div class="card chart-card" id="card-runtime">
         <div class="chart-title">Runtime</div>
         <canvas id="runChart"></canvas>
         <div class="chart-note">Share of time the system was on</div>
       </div>
-      <div class="section-title">Room analytics</div>
+      <div class="section-title" id="title-analytics">Room analytics</div>
       <div class="analytics-grid" id="analyticsGrid"></div>
+      <div class="section-title" id="title-roomcost">Room cost</div>
+      <div class="analytics-grid" id="roomCostGrid"></div>
     </section>
 
     <!-- SETTINGS -->
@@ -818,7 +831,7 @@ const S = {
   state: null, presets: { presets: {} }, autos: {}, autoLog: [],
   settings: { config: {}, ui: { zones: {} } },
   history: [], analytics: null, cost: null, date: null, view: "home", range: 24,
-  legendOff: {}, usageOff: {}, interacting: false, slideDrag: false, lastView: "home", offlineBypass: false,
+  legendOff: {}, usageOff: {}, roomCostOff: {}, interacting: false, slideDrag: false, lastView: "home", offlineBypass: false,
 };
 const MODES = {
   cool: { label: "Cool", icon: "i-cool", color: "#38bdf8" },
@@ -1211,6 +1224,7 @@ function renderAll() {
   renderBudgetBanner();
   if (S.view === "zones" && !S.interacting) renderRooms();
   if (S.view === "settings") renderSettings();
+  if (S.view === "stats") applyInsightPrefs();
 }
 
 /* ============================= HOME ============================= */
@@ -1570,13 +1584,12 @@ function renderRooms() {
     const hasSensor = zz.type !== 0;
     const isMain = hasSensor && zz.number === i.myZone;
     const col = zColor(id);
-    const step = isMain ? 1 : 0.5;
     const m = hasSensor ? fmtT(zz.measuredTemp) : null;
     const ctl = hasSensor ? `
       <div class="stepper" data-rstep="${id}">
-        <button data-d="${-step}">${icon("i-minus")}</button>
-        <span class="val">${Number(zz.setTemp).toFixed(1)}°</span>
-        <button data-d="${step}">${icon("i-plus")}</button>
+        <button data-d="-1">${icon("i-minus")}</button>
+        <span class="val">${Math.round(Number(zz.setTemp))}°</span>
+        <button data-d="1">${icon("i-plus")}</button>
       </div>
       <button class="cur" data-rmain="${id}" title="Make main room">${icon("i-thermo")}<span class="cv">${m !== null ? m + "°" : "—"}</span></button>`
     : `
@@ -1626,11 +1639,11 @@ function renderRooms() {
       ev.stopPropagation();
       const isMain = zones()[id].number === info().myZone && zones()[id].type !== 0;
       const cur = Number(zones()[id].setTemp) || 24;
-      const v = Math.max(16, Math.min(32, Math.round((cur + Number(b.dataset.d)) * 2) / 2));
+      const v = Math.max(16, Math.min(32, Math.round(cur) + Number(b.dataset.d)));
       if (isMain) setMainTemp(v);
       else set({ [AC]: { zones: { [id]: { setTemp: v } } } });
       const val = st.querySelector(".val");
-      val.textContent = v.toFixed(1) + "°";
+      val.textContent = v + "°";
     });
   });
   list.querySelectorAll("[data-rmain]").forEach(b => b.onclick = ev => {
@@ -2073,7 +2086,7 @@ function autoBuilder(a) {
       else if (act.type==="zone") fields = `
         <select data-f="zone">${zoneIds().filter(id=>act.field!=="value"||zones()[id].type===0).map(id=>`<option value="${id}" ${act.zone===id?"selected":""}>${esc(zName(id))}</option>`).join("")}</select>
         <select data-f="field"><option value="state" ${act.field==="state"?"selected":""}>Open/close</option><option value="setTemp" ${act.field==="setTemp"?"selected":""}>Target °C</option><option value="value" ${act.field==="value"?"selected":""}>Damper %</option></select>
-        ${act.field==="state"?`<select data-f="value"><option value="open" ${act.value==="open"?"selected":""}>open</option><option value="close" ${act.value==="close"?"selected":""}>close</option></select>`:`<input type="number" step="${act.field==="setTemp"?"0.5":"5"}" data-f="value" value="${act.value}" style="width:84px">`}`;
+        ${act.field==="state"?`<select data-f="value"><option value="open" ${act.value==="open"?"selected":""}>open</option><option value="close" ${act.value==="close"?"selected":""}>close</option></select>`:`<input type="number" step="${act.field==="setTemp"?"1":"5"}" data-f="value" value="${act.value}" style="width:84px">`}`;
       else fields = `
         <select data-f="field">
           <option value="state" ${act.field==="state"?"selected":""}>Power</option>
@@ -2166,6 +2179,25 @@ function autoBuilder(a) {
 
 /* ============================= INSIGHTS ============================= */
 const RANGES = [[24,"24h"],[168,"7d"],[720,"30d"],[4320,"6mo"]];
+/* section key -> label -> elements shown/hidden from Settings */
+const INSIGHT_SECTIONS = [
+  ["summary", "Cost summary", ["#costCard"]],
+  ["budget", "Daily budget", ["#budgetCard"]],
+  ["compare", "Comparison", ["#compareCard"]],
+  ["temperature", "Temperature", ["#card-temp"]],
+  ["usage", "Room usage", ["#card-usage"]],
+  ["mode", "Mode & fan", ["#card-mode"]],
+  ["cost", "Cost graph", ["#card-cost"]],
+  ["roomcost", "Cost per room", ["#card-roomcost", "#title-roomcost", "#roomCostGrid"]],
+  ["runtime", "Runtime", ["#card-runtime"]],
+  ["analytics", "Room analytics", ["#title-analytics", "#analyticsGrid"]],
+];
+function insightOn(k) { const p = (S.settings.ui || {}).insights || {}; return p[k] !== false; }
+function applyInsightPrefs() {
+  INSIGHT_SECTIONS.forEach(([k, , sels]) => sels.forEach(s => {
+    const el = $(s); if (el) el.style.display = insightOn(k) ? "" : "none";
+  }));
+}
 let chartHover = null, showTargets = false;
 function spanHours() { return S.date ? 24 : S.range; }
 function statsQuery() { return S.date ? `date=${S.date}` : `hours=${S.range}`; }
@@ -2186,10 +2218,11 @@ async function loadStats() {
     ]);
     S.history = h.rows||[]; S.analytics = an; S.cost = cost; S.budget = cost.budget;
     renderCost(cost); renderBudgetCard(cost); renderCompareCard(cost);
-    renderLegend(); renderUsageLegend(); drawAllCharts(); renderAnalytics();
+    renderLegend(); renderUsageLegend(); renderRoomCostLegend();
+    applyInsightPrefs(); drawAllCharts(); renderAnalytics(); renderRoomCostBoxes();
   } catch(e){ /* keep previous graphs */ }
 }
-function drawAllCharts() { drawChart(); drawUsage(); drawModeChart(); drawCostChart(); drawRunChart(); }
+function drawAllCharts() { drawChart(); drawUsage(); drawModeChart(); drawCostChart(); drawRoomCostChart(); drawRunChart(); }
 /* shared line-chart appearance (same as Temperature) */
 function lineChart(cv, H, series, yMin, yMax, yTicks, t0, t1) {
   const { ctx, W } = chartCtx(cv, H);
@@ -2288,6 +2321,46 @@ function drawRunChart() {
   const series = [{ color: css.getPropertyValue("--accent").trim(), pts: s.map(b=>[b.t, b.onFrac*100]), width: 2.2 }];
   lineChart(cv, 150, series, 0, 100, [{v:0,label:"0%"},{v:50,label:"50%"},{v:100,label:"100%"}],
     s[0].t, s[s.length-1].t || s[0].t+1);
+}
+function roomCostIds() {
+  const rooms = (S.cost && S.cost.rooms) || {};
+  return zoneIds().filter(id => rooms[id]);
+}
+function renderRoomCostLegend() {
+  const ids = roomCostIds();
+  $("#roomCostLegend").innerHTML = ids.map(id =>
+    `<button class="chip ${S.roomCostOff[id]?"off":""}" data-rclg="${id}"><span class="swatch" style="background:${zColor(id)}"></span>${esc(zName(id))}</button>`).join("") ||
+    `<span style="font-size:12px;color:var(--text3);padding:6px">No logged data yet</span>`;
+  $$("#roomCostLegend [data-rclg]").forEach(c => c.onclick = () => { S.roomCostOff[c.dataset.rclg] = !S.roomCostOff[c.dataset.rclg]; renderRoomCostLegend(); drawRoomCostChart(); });
+}
+function drawRoomCostChart() {
+  const cv = $("#roomCostChart"); if (!cv) return;
+  const rooms = (S.cost && S.cost.rooms) || {};
+  const ids = roomCostIds().filter(id => !S.roomCostOff[id]);
+  const series = ids.map(id => ({
+    color: zColor(id),
+    pts: (rooms[id].series || []).map(b => [b.t, b.cost]),
+  })).filter(s => s.pts.length);
+  const all = series.flatMap(s => s.pts.map(p => p[1]));
+  if (!all.length) { const { ctx, W } = chartCtx(cv, 200); chartEmpty(ctx, W, 200); return; }
+  const yMax = Math.max(...all, 0.01) * 1.2;   // same headroom rule as the Cost graph
+  const t0 = series[0].pts[0][0], t1 = series[0].pts[series[0].pts.length-1][0] || t0+1;
+  lineChart(cv, 200, series, 0, yMax,
+    [{v:0,label:"$0"},{v:yMax/2,label:"$"+(yMax/2).toFixed(2)},{v:yMax,label:"$"+yMax.toFixed(2)}], t0, t1);
+}
+function renderRoomCostBoxes() {
+  const rooms = (S.cost && S.cost.rooms) || {};
+  const ids = roomCostIds();
+  const total = ids.reduce((a, id) => a + rooms[id].kwh, 0);
+  $("#roomCostGrid").innerHTML = ids.map(id => {
+    const r = rooms[id];
+    const share = total > 0 ? Math.round(r.kwh / total * 100) : 0;
+    return `<div class="card an-card" style="border-left:3px solid ${zColor(id)}">
+      <div class="zn">${esc(zName(id))}</div>
+      <div class="cur">$${r.cost.toFixed(2)}</div>
+      <div class="rng">${r.kwh.toFixed(2)} kWh · ${share}% of room cost</div>
+    </div>`;
+  }).join("");
 }
 function renderBudgetCard(c) {
   const b = c.budget || { daily:0, action:"escalate", spent:0, stage:0 };
@@ -2563,6 +2636,13 @@ function renderSettings() {
       <div class="lbl"><div class="t">Show house average</div><div class="s">Display the average of all sensor rooms instead of the main room's temperature</div></div>
       <button class="switch ${ui.showAverage?"on":""}" id="avgSw"></button>
     </div>
+    <div class="set-row">${icon("i-chart","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Insights sections</div><div class="s">Choose what appears on the Insights page</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+          ${INSIGHT_SECTIONS.map(([k,l])=>`<button class="chip ${insightOn(k)?"on":""}" data-ins="${k}">${l}</button>`).join("")}
+        </div>
+      </div>
+    </div>
     <div class="set-row">${icon("i-sun","width:19px;height:19px;color:var(--warn)")}
       <div class="lbl"><div class="t">Location</div>
         <div class="s">Sunrise ${fmtSun(sun.sunrise)} · Sunset ${fmtSun(sun.sunset)}${cfg.locSource?` · ${{device:"device GPS",ip:"network",manual:"manual entry",default:"Brisbane default"}[cfg.locSource]||cfg.locSource}`:""}</div>
@@ -2606,6 +2686,13 @@ function renderSettings() {
     await api("/api/settings","POST",{ui:{showAverage:S.settings.ui.showAverage}}).catch(()=>{});
     renderSettings(); renderHome();
   };
+  $$("#settingsCard [data-ins]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.ins, on = !insightOn(k);
+    S.settings.ui.insights = Object.assign({}, S.settings.ui.insights, { [k]: on });
+    b.classList.toggle("on", on);
+    await api("/api/settings","POST",{ui:{insights:{[k]:on}}}).catch(()=>{});
+    applyInsightPrefs();
+  });
   $("#locSave").onclick = async () => {
     const lat = parseFloat($("#latIn").value), lon = parseFloat($("#lonIn").value);
     if (isNaN(lat)||isNaN(lon)) { toast("Enter both latitude and longitude","i-info"); return; }

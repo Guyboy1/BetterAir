@@ -2,11 +2,48 @@
 
 A premium, local-first replacement UI for Advantage Air **MyPlace / MyAir** ducted aircon systems. One backend file (`server.py`) + one frontend file (`static/index.html`) — no build step, no CDN, works fully offline on your home network.
 
-- Live control: power, mode (Cool/Heat/Vent/Dry), fan, 1° main target, 0.5° zone targets, airflow zones (5% steps)
+- Live control: power, mode (Cool/Heat/Vent/Dry), fan, 1° targets, airflow zones (5% steps)
 - Per-room timers with main-room handoff, system on/off timers
-- Routines: scenes (pinnable to Home, local-only option) + automations (temp/time/sunrise/sunset triggers)
-- Insights: temperature, room usage, mode/fan, cost and runtime graphs; daily budget with warn/restrict/escalate; editable $/kWh; 6-month history
-- Light/dark themes (auto schedule), PWA install, multi-device sync
+- Routines: scenes (pinnable to Home or the tablet, local-only option, "ask when run" inputs) + automations (temp/time/sunrise/sunset triggers, one-time runs, multi-room actions, prebuilt Vacation Mode)
+- Pre-cool/pre-heat scheduling: "Bedroom at 22° by 10pm" — worked backwards from each room's logged cool-down rate
+- Insights: temperature, room usage, mode/fan, cost, cost-per-room and runtime graphs; cool-down rate comparisons; activity feed; 6-month history
+- **Time-of-use tariffs**: peak/shoulder/off-peak rates with custom windows, or fetch plan pricing from the AER's public Energy Made Easy data by postcode + retailer
+- **Solar support**: live generation from local inverters (Fronius, Enphase, SMA, Sungrow, Huawei, SolarEdge, Solplanet, APsystems, Victron, Deye/Solis/Sofar, LuxPower, or any custom WebSocket/HTTP JSON feed) subtracted from cost estimates; built-in network scanner
+- **Budgets**: daily system budget (warn/restrict/escalate) plus per-room budgets that taper airflow and lock the room at the limit — optional PINs with maths-question reset
+- **Monthly report cards**: Spotify-Wrapped-style reviews of the previous month, available for the first 3 days of each month
+- **Wall-tablet dashboard**: dedicated landscape layout — home left, paged rooms, pinned scenes and auto-rotating insight widgets right
+- Config backup/restore (single JSON, optional history) + clean PDF report; 30-day recently-deleted bin for scenes/automations; QR-code joining; watchdog self-healing
+- Light/dark themes (auto schedule), PWA install, multi-device sync with change attribution
+
+## Electricity pricing & solar
+
+**Time-of-use tariffs** — Insights → Cost → **Tariff**: choose Flat or Time-of-use. TOU mode takes peak/shoulder/off-peak $/kWh rates, a daily supply charge, and any number of period windows (days of week + from/to times; unlisted hours are shoulder). Every cost figure — graphs, comparisons, budgets, reports — is priced at the rate effective at each logged minute.
+
+**Fetch from your provider** — the same sheet can pull plans from the Australian Energy Regulator's public **Energy Made Easy** CDR API (no key, no account): enter your postcode, pick a retailer, and BetterAir lists the eligible plans and fills in the rates when the retailer publishes them. Covers QLD, NSW, VIC, SA, TAS and ACT (not WA/NT). If a retailer isn't publishing pricing details at that moment, the plan list still shows and you can enter rates manually.
+
+**Solar** — Settings → Solar: enable, pick your inverter brand, enter its IP (or tap **Scan** — `scan-inverters.py` sweeps your /24 with 60 parallel workers and only reports devices that answer a brand-specific probe with a verified inverter signature). BetterAir polls the inverter locally, logs its output every minute, and subtracts it from estimated running costs: you pay for `max(0, AC draw − solar)`. Fronius uses its local Solar API; Enphase/SMA/Solplanet/APsystems use their local HTTP APIs; Sungrow/Huawei/Victron/SolarEdge/Deye/Solis/Sofar use Modbus TCP (SunSpec where available); a **Custom** adapter accepts any `ws://` or `http://` JSON feed with a dot-path to the watts field. Run the scanner standalone any time: `python3 scan-inverters.py [--json]`.
+
+## Wall-tablet dashboard
+
+On tablets the theme button becomes a **dashboard toggle**. Dashboard mode is a dedicated landscape layout: the Home view fills the left third; the right two-thirds show rooms four-per-page (horizontal swipe, page dots, reorder in Settings), pinned scenes ("Pin to tablet" in the scene editor; icons-only when there are many), and an Insights carousel — one widget per page with a centred timeframe picker. Widgets rotate every 30 s (adjustable) while timeframes cycle 24h → 7d → 30d → 6mo in sync (7.5 s each with four timeframes); manual swipes pause rotation for 30 s. A progress bar shows the countdown. Settings lets you pick/reorder widgets, change the interval, disable timeframe rotation, or hide the 6-month range everywhere. The monthly report card appears as a tappable widget while it's available.
+
+## Budgets, PINs & reports
+
+- **Daily budget** (Insights): warn only, restrict fan to Low, or escalate warn → Low → off.
+- **Room budgets**: per-room $/day with an adjustable warning threshold (default 70%). At the warning the room switches to airflow control; airflow tapers in 5% steps as spend approaches 100%; at the limit the room closes and locks until overridden (popup with an Override button) or the next day. Runs alongside the general budget.
+- **PINs**: optional PINs for the general budget and for room budgets (protect changes and overrides). Forgot one? Reset by answering a maths question.
+- **Monthly report card**: on the 1st of each month a review of the previous month appears in Insights (and on the tablet) for three days — total cost, busiest room, cool-down champions, solar coverage, runtime and tips.
+- **Open-window guard**: a room that warms ≥2° within a minute while cooling is closed automatically, with a toast explaining why.
+- **Main-room protection**: closing the main room is blocked with a prompt to hand the main room to another room first. Homes without sensor rooms (airflow-only) are fully supported.
+
+## Backup, restore & safety nets
+
+- Settings → **Backup config**: export everything as one JSON (optionally including temperature logs) or as a clean **PDF report**; **Restore config** imports a JSON backup on any host (the controller IP of the new host is preserved).
+- **Recently deleted**: deleted scenes and automations are kept 30 days and can be restored from Settings.
+- **Limits**: 50 scenes and 50 automations.
+- **Activity feed**: every change is attributed to the device that made it ("Living room closed from Maya's phone") — set each device's name in Settings.
+- **Watchdog**: stalled polling loops are detected and reinitialised automatically.
+- **QR joining**: Settings → Share and the connect screen show a QR of the app URL (generated inline, no CDN); the LAN setup page shows one too.
 
 ## Requirements
 
@@ -204,6 +241,7 @@ requirements.txt        # normal deps
 requirements-ish.txt    # pure-Python pins for Termux/iSH
 setup-termux.sh         # one-time Android setup
 start-betterair.sh      # launcher (manual + Termux:Boot)
+scan-inverters.py       # standalone solar-inverter network scanner (also used by Settings → Solar → Scan)
 data/                   # all persistent state (created at runtime)
 context.md              # full project handoff for AI assistants
 ```
@@ -225,6 +263,6 @@ context.md              # full project handoff for AI assistants
 
 ## Notes
 
-- Cost figures are **estimates** from logged runtime/load against typical rated input for the selected unit size — not metered consumption.
-- Sensor rooms only ever receive `setTemp`/state commands — never manual damper percentages. Sensor-less rooms are airflow zones (0–100%, 5% steps).
+- Cost figures are **estimates** from logged runtime/load against typical rated input for the selected unit size — not metered consumption. Solar offset and time-of-use rates refine them, but they remain estimates.
+- Sensor rooms normally only receive `setTemp`/state commands — never manual damper percentages. Sensor-less rooms are airflow zones (0–100%, 5% steps). The one deliberate exception: when a **room budget** passes its warning threshold, that room is switched to airflow control and its damper is tapered in 5% steps until the budget is overridden or resets.
 - Browser GPS needs HTTPS; over plain HTTP, location falls back to IP-based or manual lat/lon (default: Brisbane).

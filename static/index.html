@@ -585,6 +585,128 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   .dial-wrap{width:300px}
   main{padding-left:24px;padding-right:24px}
 }
+
+/* ============================= POPUP (alerts with actions) ============================= */
+#popups{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:24px}
+#popups.open{display:flex}
+.popup{max-width:360px;width:100%;padding:22px 20px;text-align:center;animation:popIn .3s var(--spring)}
+@keyframes popIn{from{opacity:0;transform:scale(.92) translateY(10px)}to{opacity:1;transform:none}}
+.popup .p-icon{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;background:var(--accent-soft);color:var(--accent)}
+.popup .p-icon svg{width:22px;height:22px}
+.popup .p-icon.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+.popup .p-icon.err{background:rgba(248,113,113,.15);color:var(--danger)}
+.popup .p-title{font-size:17px;font-weight:750;letter-spacing:-.01em;margin-bottom:6px}
+.popup .p-msg{font-size:13.5px;color:var(--text2);line-height:1.55;margin-bottom:16px}
+.popup .p-btns{display:flex;flex-direction:column;gap:8px}
+
+/* ============================= QR ============================= */
+.qr-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
+.qr-box{background:#fff;border-radius:16px;padding:12px;line-height:0}
+.qr-box svg{display:block}
+.qr-url{font-size:12.5px;color:var(--text2);font-weight:600;word-break:break-all;text-align:center}
+
+/* ============================= SMART SCENE BUTTONS ============================= */
+.qb.icon-only{padding:7px 10px}
+.qb.icon-only .e{font-size:17px}
+
+/* ============================= REPORT CARD ============================= */
+.report-card{display:flex;align-items:center;gap:14px;padding:16px 18px;margin-bottom:12px;background:linear-gradient(120deg,var(--accent-soft),var(--card));border-color:var(--accent)}
+.report-card .r-emoji{font-size:30px;flex:none}
+.report-card .r-t{font-weight:750;font-size:15px}
+.report-card .r-s{font-size:12px;color:var(--text2);margin-top:2px}
+.report-card .btn{flex:none}
+.rep-hero{text-align:center;padding:8px 0 18px}
+.rep-hero .mo{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.rep-hero .big{font-size:44px;font-weight:250;letter-spacing:-.03em;margin-top:4px}
+.rep-hero .sub{font-size:13px;color:var(--text2);margin-top:2px}
+.rep-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.rep-stat{background:var(--input);border:1px solid var(--border);border-radius:16px;padding:12px 14px}
+.rep-stat .v{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.rep-stat .k{font-size:11px;color:var(--text3);font-weight:650;margin-top:2px;text-transform:uppercase;letter-spacing:.04em}
+.rep-tip{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text2);line-height:1.5}
+.rep-tip:last-child{border:none}
+.rep-tip svg{width:15px;height:15px;color:var(--accent);flex:none;margin-top:2px}
+
+/* ============================= COOL RATES / ACTIVITY ============================= */
+.cool-head{font-size:13px;color:var(--text2);line-height:1.6;padding:2px 6px 10px}
+.cool-head b{color:var(--text)}
+.act-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--border);font-size:13px}
+.act-row:last-child{border:none}
+.act-row .a-t{flex:1;min-width:0;line-height:1.45}
+.act-row .a-c{font-size:11px;color:var(--text3);margin-top:1px}
+.act-row .a-time{font-size:11px;color:var(--text3);flex:none;min-width:64px;text-align:right}
+.act-row svg{width:13px;height:13px;color:var(--accent);flex:none;margin-top:3px}
+
+/* ============================= TARIFF / BUDGET EXTRAS ============================= */
+.tou-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--input);border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:8px}
+.tou-row .cselect{flex:none}
+.tou-row input[type=time]{background:var(--card-solid);border:1px solid var(--border);border-radius:10px;padding:7px 8px;font-size:12.5px;color:var(--text);width:96px}
+.pin-dots{display:flex;gap:10px;justify-content:center;margin:14px 0}
+.pin-dots i{width:14px;height:14px;border-radius:50%;background:var(--input);border:1px solid var(--border-strong)}
+.pin-dots i.f{background:var(--accent);border-color:transparent}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:260px;margin:0 auto}
+.pin-pad button{height:52px;border-radius:14px;background:var(--input);border:1px solid var(--border);font-size:19px;font-weight:650;transition:background .2s}
+.pin-pad button:active{background:var(--accent-soft)}
+.pin-pad button.fn{font-size:13px;color:var(--text2)}
+.solar-live{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);font-size:12.5px;font-weight:650;color:var(--warn)}
+.solar-live svg{width:15px;height:15px;flex:none}
+.order-row{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:600}
+.order-row:last-child{border:none}
+.order-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.order-row button{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--input);border:1px solid var(--border);color:var(--text2)}
+.order-row button svg{width:13px;height:13px}
+.order-row button:disabled{opacity:.3}
+
+/* ============================= TABLET DASHBOARD ============================= */
+#dashboard{display:none;flex:1;min-height:0;gap:14px;padding:4px 16px calc(12px + var(--safe-b))}
+body.dash #dashboard{display:flex}
+body.dash #main,body.dash #tabbar{display:none}
+body.dash #app{max-width:none}
+#dashLeft{flex:0 0 33%;min-width:0;display:flex;flex-direction:column}
+#dashLeft .view{display:flex;flex-direction:column;height:100%}
+#dashLeft .hero{flex:1;min-height:0}
+#dashRight{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+#dashRooms{position:relative;flex:0 0 46%;min-height:0;display:flex;flex-direction:column}
+.dash-pager{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none}
+.dash-page{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:0}
+.droom{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer;transition:opacity .3s,border-color .3s}
+.droom::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--zaccent,var(--accent))}
+.droom.closed{opacity:.55}
+.droom.main{border-color:var(--accent);background:var(--accent-soft)}
+.droom .d-name{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;min-width:0}
+.droom .d-name .nm-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.droom .d-temp{font-size:30px;font-weight:250;letter-spacing:-.03em;line-height:1}
+.droom .d-temp small{font-size:13px;color:var(--text2);font-weight:500}
+.droom .d-ctl{margin-top:auto;display:flex;align-items:center;gap:8px}
+.droom .d-ctl .stepper{flex:none}
+.droom .d-ctl .airflow{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.droom .d-ctl .airflow input[type=range]{flex:1;min-width:0;height:26px}
+.droom .d-ctl .airflow span{font-size:11px;font-weight:700;color:var(--text2);min-width:34px;text-align:right}
+.droom .d-timer{font-size:11px;color:var(--accent);font-weight:700}
+.dash-dots{display:flex;justify-content:center;gap:6px;padding:7px 0 0}
+.dash-dots i{width:7px;height:7px;border-radius:50%;background:var(--border-strong);transition:background .3s,transform .3s}
+.dash-dots i.on{background:var(--accent);transform:scale(1.25)}
+#dashScenes{flex:none;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;min-height:40px}
+#dashScenes .qb{max-width:180px}
+#dashInsights{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+#dashTfRow{display:flex;justify-content:center;gap:6px;flex:none}
+#dashTfRow .chip{padding:5px 12px;font-size:11.5px}
+.dash-carousel{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none}
+.dash-widget{flex:0 0 100%;scroll-snap-align:start;min-height:0;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 16px}
+.dash-widget .chart-title{padding:0 0 8px}
+.dash-widget canvas{width:100%;display:block}
+.dash-progress{flex:none;height:3px;border-radius:99px;background:var(--input);overflow:hidden}
+.dash-progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+.dash-cost-big{font-size:38px;font-weight:250;letter-spacing:-.03em;line-height:1.1}
+.dash-cost-big small{font-size:13px;color:var(--text3);font-weight:600}
+.dash-live{display:flex;gap:14px;margin-top:8px;font-size:13px;color:var(--text2);font-weight:600;flex-wrap:wrap}
+.dash-live b{color:var(--text)}
+@media(max-width:900px){
+  #dashboard{flex-direction:column;overflow-y:auto}
+  #dashLeft{flex:none;height:420px}
+  #dashRooms{flex:none;height:300px}
+  #dashInsights{flex:none;height:340px}
+}
 </style>
 </head>
 <body>
@@ -648,6 +770,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       <div class="row"><input id="bootIp" type="text" inputmode="decimal" placeholder="e.g. 192.168.1.50" value=""><button class="btn primary small" id="bootConnect">Connect</button></div>
       <div class="boot-err" id="bootErr"></div>
     </div>
+    <div id="bootQr" style="margin-top:16px"></div>
     <button class="boot-skip" id="bootRetry">Keep searching automatically</button>
   </div>
 </div>
@@ -735,6 +858,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     <!-- STATS -->
     <section class="view" id="view-stats">
       <div class="range-row" id="rangeRow" style="margin-top:8px"></div>
+      <div class="card report-card" id="reportCard" style="display:none"></div>
       <div class="card cost-card" id="costCard"></div>
       <div class="card cost-card" id="budgetCard"></div>
       <div class="card cost-card" id="compareCard"></div>
@@ -773,6 +897,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       <div class="analytics-grid" id="analyticsGrid"></div>
       <div class="section-title" id="title-roomcost">Room cost</div>
       <div class="analytics-grid" id="roomCostGrid"></div>
+      <div class="section-title" id="title-coolrate">Cool-down rates</div>
+      <div class="card" id="coolrateCard" style="padding:14px 16px"></div>
+      <div class="section-title" id="title-activity">Activity</div>
+      <div class="card" id="activityCard" style="padding:8px 16px"></div>
     </section>
 
     <!-- SETTINGS -->
@@ -781,10 +909,18 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         <div style="font-size:22px;font-weight:750;letter-spacing:-.02em">Settings</div>
       </div>
       <div class="card" id="settingsCard" style="padding:6px 16px"></div>
+      <div id="dashSettingsWrap" style="display:none">
+        <div class="section-title">Tablet dashboard</div>
+        <div class="card" id="dashSettingsCard" style="padding:6px 16px"></div>
+      </div>
+      <div class="section-title">Solar</div>
+      <div class="card" id="solarCard" style="padding:6px 16px"></div>
       <div class="section-title">System</div>
       <div class="card" id="sysCard" style="padding:6px 16px"></div>
       <div class="section-title">Connection</div>
       <div class="card" id="connCard" style="padding:6px 16px"></div>
+      <div class="section-title">Data &amp; routines</div>
+      <div class="card" id="dataCard" style="padding:6px 16px"></div>
       <div class="section-title">Install on your iPhone</div>
       <div class="card">
         <ol class="steps">
@@ -802,6 +938,23 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       </div>
     </section>
   </main>
+
+  <!-- WALL-TABLET DASHBOARD (home left third; rooms / scenes / insights right) -->
+  <div id="dashboard">
+    <div id="dashLeft"></div>
+    <div id="dashRight">
+      <div id="dashRooms">
+        <div class="dash-pager" id="dashRoomPager"></div>
+        <div class="dash-dots" id="dashRoomDots"></div>
+      </div>
+      <div id="dashScenes"></div>
+      <div id="dashInsights">
+        <div id="dashTfRow"></div>
+        <div class="dash-carousel" id="dashCarousel"></div>
+        <div class="dash-progress"><i id="dashProg"></i></div>
+      </div>
+    </div>
+  </div>
 
   <nav id="tabbar">
     <button class="tab active" data-view="home"><svg><use href="#i-wind"/></svg>Home</button>
@@ -821,6 +974,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   <div class="sheet-body" id="sheetBody"></div>
 </div>
 <div id="toasts"></div>
+<div id="popups"></div>
 
 <script>
 "use strict";
@@ -846,7 +1000,7 @@ const ac = () => (S.state && S.state.data && S.state.data.aircons && S.state.dat
 const info = () => (ac() && ac().info) || {};
 const zones = () => (ac() && ac().zones) || {};
 const zoneIds = () => Object.keys(zones()).sort((a,b)=>zones()[a].number-zones()[b].number);
-const zName = id => (zones()[id]||{}).name || id;
+const zName = id => (((S.settings.ui||{}).zones||{})[id]||{}).name || (zones()[id]||{}).name || id;
 const zColor = id => (S.settings.ui.zones[id]||{}).color || ZONE_COLORS[((zones()[id]||{}).number||1)-1 % ZONE_COLORS.length] || ZONE_COLORS[0];
 const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms||8); } catch(e){} };
 const fmtT = t => (t==null||t===0) ? null : Number(t).toFixed(1);
@@ -860,6 +1014,16 @@ async function api(path, method, body) {
   if (!r.ok) throw new Error(`${r.status}`);
   return r.json();
 }
+/* like api(), but returns {status, body} instead of throwing on error codes */
+async function apiTry(path, method, body) {
+  try {
+    const opt = { method: method||"GET", headers: { "Content-Type": "application/json" } };
+    if (body !== undefined) opt.body = JSON.stringify(body);
+    const r = await fetch(path, opt);
+    let j = null; try { j = await r.json(); } catch(e){}
+    return { status: r.status, body: j };
+  } catch(e) { return { status: 0, body: null }; }
+}
 function deepMerge(dst, src) {
   for (const k in src) {
     if (src[k] && typeof src[k]==="object" && !Array.isArray(src[k]) && dst[k] && typeof dst[k]==="object") deepMerge(dst[k], src[k]);
@@ -867,13 +1031,171 @@ function deepMerge(dst, src) {
   }
   return dst;
 }
+/* ---- device identity (change attribution) ---- */
+function defaultDeviceName() {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua)) return "iPad";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android phone" : "Android tablet";
+  if (/Mac/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows PC";
+  return "Browser";
+}
+function deviceName() {
+  try { return localStorage.getItem("ba-device-name") || defaultDeviceName(); } catch(e) { return defaultDeviceName(); }
+}
 async function set(payload, quiet) {
   if (S.state && S.state.data) { deepMerge(S.state.data, { aircons: payload }); renderAll(); }
   haptic();
   try {
-    const r = await api("/api/set", "POST", { payload });
-    if (!r.ok && !quiet) toast("Controller didn't accept the change", "i-info");
+    const r = await api("/api/set", "POST", { payload, client: deviceName() });
+    if (!r.ok && !quiet) {
+      if (r.error === "main-room") {
+        popup("Main room", `<b>${esc(r.name)}</b> is the main room — the system follows its sensor. Switch the main room to another room first (tap a room's temperature in Rooms).`,
+          [{ label: "OK", primary: true }], "i-star-f", "warn");
+      } else if (r.error === "budget-locked") {
+        popup("Budget reached", `<b>${esc(r.name)}</b> was closed by its room budget and is locked until the budget is overridden or tomorrow.`,
+          [{ label: "Override", primary: true, onClick: () => overrideRoomBudget(r.zone) },
+           { label: "Cancel" }], "i-info", "err");
+      } else toast("Controller didn't accept the change", "i-info");
+    }
   } catch(e) { if (!quiet) toast("Connection lost — retrying", "i-info"); }
+}
+/* ---- popup alerts with action buttons (budget, main-room, …) ---- */
+function popup(title, msgHtml, buttons, ic, tone) {
+  const wrap = $("#popups");
+  wrap.innerHTML = `<div class="popup card">
+    <div class="p-icon ${tone||""}">${icon(ic||"i-info")}</div>
+    <div class="p-title">${esc(title)}</div>
+    <div class="p-msg">${msgHtml}</div>
+    <div class="p-btns"></div></div>`;
+  const btns = wrap.querySelector(".p-btns");
+  (buttons || [{ label: "OK", primary: true }]).forEach(b => {
+    const el = document.createElement("button");
+    el.className = "btn block" + (b.primary ? " primary" : "") + (b.danger ? " danger" : "");
+    el.textContent = b.label;
+    el.onclick = () => { closePopup(); if (b.onClick) b.onClick(); };
+    btns.appendChild(el);
+  });
+  wrap.classList.add("open");
+}
+function closePopup() { $("#popups").classList.remove("open"); $("#popups").innerHTML = ""; }
+
+/* ---- inline QR encoder (byte mode, EC level L, versions 1–5; no CDN) ---- */
+const QR = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const mul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+  // data codeword capacity, EC level L, single block, versions 1..5
+  const CAP = [19, 34, 55, 80, 108], EC = [7, 10, 15, 20, 26], ALIGN = [0, 18, 22, 26, 30];
+  const FORMAT_L = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+  function genPoly(deg) {
+    let p = [1];
+    for (let i = 0; i < deg; i++) {
+      const n = new Array(p.length + 1).fill(0);
+      for (let j = 0; j < p.length; j++) { n[j] ^= p[j]; n[j + 1] ^= mul(p[j], EXP[i]); }
+      p = n;
+    }
+    return p.slice(1);
+  }
+  function rsEncode(data, ecLen) {
+    const gen = genPoly(ecLen), res = new Array(ecLen).fill(0);
+    for (const b of data) {
+      const f = b ^ res.shift(); res.push(0);
+      for (let i = 0; i < ecLen; i++) res[i] ^= mul(gen[i], f);
+    }
+    return res;
+  }
+  function encode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let v = 0;
+    while (v < 4 && bytes.length + 2 > CAP[v]) v++;
+    if (bytes.length + 2 > CAP[v]) throw new Error("too long for QR");
+    const size = 17 + 4 * (v + 1);
+    const bits = [];
+    const push = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    push(4, 4); push(bytes.length, 8);
+    bytes.forEach(b => push(b, 8));
+    const cap = CAP[v] * 8;
+    push(0, Math.min(4, cap - bits.length));
+    while (bits.length % 8) bits.push(0);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      data.push(b);
+    }
+    for (let i = 0; data.length < CAP[v]; i++) data.push(i % 2 ? 0x11 : 0xEC);
+    const all = data.concat(rsEncode(data, EC[v]));
+    // module matrix
+    const M = Array.from({ length: size }, () => new Array(size).fill(false));
+    const F = Array.from({ length: size }, () => new Array(size).fill(false));
+    const setF = (r, c, val) => { if (r >= 0 && r < size && c >= 0 && c < size) { M[r][c] = val; F[r][c] = true; } };
+    const finder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+        const r = r0 + dr, c = c0 + dc;
+        if (r < 0 || r >= size || c < 0 || c >= size) continue;
+        const inRing = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const dark = inRing && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+        setF(r, c, dark);
+      }
+    };
+    finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+    for (let i = 8; i < size - 8; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    if (v >= 1) {
+      const a = ALIGN[v];
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++)
+        setF(a + dr, a + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+    }
+    // reserve format areas (values written after masking)
+    for (let i = 0; i <= 8; i++) { if (i !== 6) { setF(8, i, false); setF(i, 8, false); } }
+    for (let i = 0; i < 8; i++) { setF(8, size - 1 - i, false); setF(size - 1 - i, 8, false); }
+    setF(size - 8, 8, true);
+    // zigzag data placement
+    let bi = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const c = right - j;
+          const upward = ((right + 1) & 2) === 0;
+          const r = upward ? size - 1 - vert : vert;
+          if (!F[r][c] && bi < all.length * 8) {
+            M[r][c] = ((all[bi >> 3] >> (7 - (bi & 7))) & 1) === 1;
+            bi++;
+          }
+        }
+      }
+    }
+    // mask 0: (r+c) even
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++)
+      if (!F[r][c] && (r + c) % 2 === 0) M[r][c] = !M[r][c];
+    // format info (EC L, mask 0), both copies
+    const fmt = FORMAT_L[0];
+    const bit = i => ((fmt >> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) setF(i, 8, bit(i));
+    setF(7, 8, bit(6)); setF(8, 8, bit(7)); setF(8, 7, bit(8));
+    for (let i = 9; i < 15; i++) setF(8, 14 - i, bit(i));
+    for (let i = 0; i < 8; i++) setF(8, size - 1 - i, bit(i));
+    for (let i = 8; i < 15; i++) setF(size - 15 + i, 8, bit(i));
+    setF(size - 8, 8, true);
+    return M;
+  }
+  function svg(text, px) {
+    const M = encode(text), n = M.length, q = 4, scale = px / (n + q * 2);
+    let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+      if (M[r][c]) d += `M${(c + q) * scale},${(r + q) * scale}h${scale}v${scale}h-${scale}z`;
+    return `<svg width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" xmlns="http://www.w3.org/2000/svg"><rect width="${px}" height="${px}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return { svg };
+})();
+function qrBlock(url, px) {
+  let inner;
+  try { inner = QR.svg(url, px || 180); }
+  catch(e) { inner = `<div style="font-size:12px;color:var(--text3);padding:20px">QR unavailable</div>`; }
+  return `<div class="qr-wrap"><div class="qr-box">${inner}</div><div class="qr-url">${esc(url)}</div></div>`;
 }
 function setAccent(color) {
   document.documentElement.style.setProperty("--accent", color);
@@ -1053,10 +1375,26 @@ function applyTheme(t) {
   document.documentElement.dataset.theme = t;
   $('meta[name=theme-color]').content = t === "light" ? "#f3f5fa" : "#070b14";
   $('meta[name=apple-mobile-web-app-status-bar-style]').content = t === "light" ? "default" : "black-translucent";
-  $("#themeBtn").innerHTML = icon(t === "light" ? "i-sun" : "i-moon");
+  // on tablets the theme button becomes the dashboard toggle (light mode is enough there)
+  if (isTablet()) {
+    $("#themeBtn").innerHTML = icon("i-grid");
+    $("#themeBtn").title = dashOn() && !S.dashSuspended ? "Switch to normal mode" : "Switch to dashboard";
+  } else {
+    $("#themeBtn").innerHTML = icon(t === "light" ? "i-sun" : "i-moon");
+  }
 }
-setInterval(() => { const t = resolveTheme(); if (document.documentElement.dataset.theme !== t) applyTheme(t); }, 30000);
+setInterval(() => {
+  if (dashOn() && !S.dashSuspended) return;   // dashboard stays light
+  const t = resolveTheme();
+  if (document.documentElement.dataset.theme !== t) applyTheme(t);
+}, 30000);
 $("#themeBtn").addEventListener("click", () => {
+  if (isTablet()) {
+    if (S.dashSuspended) { S.dashSuspended = false; applyDashMode(); }
+    else setDash(!dashOn());
+    haptic();
+    return;
+  }
   const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   try { localStorage.setItem("ba-theme-pref", t); } catch(e){}
   applyTheme(t);
@@ -1082,8 +1420,14 @@ function switchView(v) {
 }
 $$(".tab").forEach(t => t.addEventListener("click", () => switchView(t.dataset.view)));
 $("#settingsBtn").addEventListener("click", () => {
-  if (S.view === "settings") switchView(S.lastView || "home");
-  else { S.lastView = S.view; switchView("settings"); }
+  if (S.view === "settings") {
+    switchView(S.lastView || "home");
+    if (dashOn()) { S.dashSuspended = false; applyDashMode(); }
+  } else {
+    suspendDash();
+    S.lastView = S.view;
+    switchView("settings");
+  }
 });
 
 /* ============================= LIVE FEED ============================= */
@@ -1091,11 +1435,14 @@ let ws = null, wsRetry = 0, pollTimer = null;
 function connectWS() {
   try { ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws"); }
   catch(e) { scheduleReconnect(); return; }
-  ws.onopen = () => { wsRetry = 0; if (pollTimer){clearInterval(pollTimer);pollTimer=null;} };
+  ws.onopen = () => {
+    wsRetry = 0; if (pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    try { ws.send(JSON.stringify({ type:"hello", name: deviceName() })); } catch(e){}
+  };
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
     if (m.type === "state") { S.state = m.payload; renderAll(); }
-    else if (m.type === "presets") { S.presets = m.payload; if (S.view==="routines") renderRoutines(); renderHomeBottom(); }
+    else if (m.type === "presets") { S.presets = m.payload; if (S.view==="routines") renderRoutines(); renderHomeBottom(); renderDashScenes(); }
     else if (m.type === "automations") { S.autos = m.payload; if (S.view==="routines") renderRoutines(); }
     else if (m.type === "settings") { S.settings = m.payload; renderAll(); }
     else if (m.type === "budget") { S.budget = m.payload; renderBudgetBanner(); }
@@ -1108,6 +1455,41 @@ function connectWS() {
         : `${e.name} timer ended — room closed`;
       toast(msg, "i-timer");
     }
+    else if (m.type === "roombudget") {
+      const e = m.payload;
+      if (e.event === "warn") {
+        popup("Room budget warning",
+          `<b>${esc(e.name)}</b> has used $${e.spent.toFixed(2)} of its $${e.daily.toFixed(2)} daily budget (${e.pct}%). Airflow control has taken over and will taper down as spending rises.`,
+          [{ label: "Override", primary: true, onClick: () => overrideRoomBudget(e.zone) },
+           { label: "OK" }], "i-info", "warn");
+      } else {
+        popup("Room closed — budget reached",
+          `<b>${esc(e.name)}</b> reached its $${e.daily.toFixed(2)} daily budget ($${e.spent.toFixed(2)} spent). It has been closed and locked until overridden or tomorrow.`,
+          [{ label: "Override", primary: true, onClick: () => overrideRoomBudget(e.zone) },
+           { label: "OK" }], "i-info", "err");
+      }
+    }
+    else if (m.type === "window") {
+      toast(`${m.payload.name} warmed ${m.payload.delta}° in a minute while cooling — closed (possible open window)`, "i-info");
+    }
+    else if (m.type === "precool") {
+      const e = m.payload;
+      if (e.event === "start") toast(`Pre-conditioning ${e.name2} to ${e.temp}° by ${e.by}`, "i-timer");
+      else if (e.event === "ready") toast(`${e.name2} reached ${e.temp}° — ready`, "i-check");
+      else if (e.event === "nodata") toast(`“${e.name}” can't pre-condition ${e.name2||""} yet — not enough logged cooling data`, "i-info");
+      else if (e.event === "scheduled") toast(`Pre-conditioning scheduled: ${e.name} · ${e.by}`, "i-timer");
+    }
+    else if (m.type === "report") {
+      toast(`${m.payload.label} report card is ready — open Insights`, "i-chart");
+      loadReport();
+    }
+    else if (m.type === "activity") {
+      S.activity = (S.activity||[]).concat([m.payload]).slice(-200);
+      if (S.view === "stats") renderActivity();
+      if (S.view === "settings") renderSettings();
+      renderDashWidgetIf("activity");
+    }
+    else if (m.type === "restore") { toast("Backup restored", "i-check"); setTimeout(()=>location.reload(), 800); }
   };
   ws.onclose = () => { scheduleReconnect(); startFallbackPoll(); };
   ws.onerror = () => { try{ws.close();}catch(e){} };
@@ -1225,6 +1607,11 @@ function renderAll() {
   if (S.view === "zones" && !S.interacting) renderRooms();
   if (S.view === "settings") renderSettings();
   if (S.view === "stats") applyInsightPrefs();
+  if (dashOn() && !S.dashSuspended) {
+    renderDashRooms();
+    renderDashWidgetIf("cost");
+    renderDashWidgetIf("compare");
+  }
 }
 
 /* ============================= HOME ============================= */
@@ -1389,7 +1776,13 @@ function localScenes() {
 }
 function saveLocalScenes(o) { try { localStorage.setItem("ba-local-scenes", JSON.stringify(o)); } catch(e){} }
 function allScenes() {
-  return [...Object.values(S.presets.presets || {}).filter(p => !p.quick), ...Object.values(localScenes())];
+  const list = [...Object.values(S.presets.presets || {}).filter(p => !p.quick), ...Object.values(localScenes())];
+  const order = ((S.settings.ui || {}).sceneOrder) || [];
+  if (order.length) list.sort((a, b) => {
+    const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
+  return list;
 }
 function sceneEffectivePayload(p) {
   const payload = JSON.parse(JSON.stringify(p.payload || {}));
@@ -1398,21 +1791,65 @@ function sceneEffectivePayload(p) {
     if (ac && ac.info && ac.info.state === "on") ac.info.countDownToOff = dur;
   return payload;
 }
-function applyRoutinePayload(p) {
+function applyInputJS(payload, inp, val) {
+  if (val == null || val === "") return payload;
+  payload = JSON.parse(JSON.stringify(payload));
+  const t = inp.target || "";
+  try {
+    if (t === "duration") {
+      for (const ac of Object.values(payload)) if (ac && ac.info && ac.info.state === "on") ac.info.countDownToOff = Number(val);
+    } else if (t === "system.setTemp") {
+      for (const ac of Object.values(payload)) if (ac) (ac.info = ac.info || {}).setTemp = Number(val);
+    } else if (t.startsWith("zone.")) {
+      const zid = t.split(".")[1];
+      for (const ac of Object.values(payload)) if (ac) ((ac.zones = ac.zones || {})[zid] = ac.zones[zid] || {}).setTemp = Number(val);
+    }
+  } catch(e){}
+  return payload;
+}
+function applyRoutinePayload(p, inputValues) {
   haptic(12);
-  const payload = sceneEffectivePayload(p);
+  let payload = sceneEffectivePayload(p);
+  for (const inp of p.inputs || []) {
+    const v = inputValues ? inputValues[inp.key] : inp.default;
+    payload = applyInputJS(payload, inp, v);
+  }
   if (S.state && S.state.data) { deepMerge(S.state.data, { aircons: payload }); renderAll(); }
   if (p.local) { set(payload, true); }
-  else api(`/api/presets/${p.id}/apply`, "POST").catch(()=>{});
+  else api(`/api/presets/${p.id}/apply`, "POST", { inputs: inputValues || {}, client: deviceName() }).catch(()=>{});
   toast(`“${p.name}” applied`, "i-wand");
+}
+/* scenes with "ask when run" inputs prompt first — custom sheet, never native dialogs */
+function runScene(p) {
+  const inputs = p.inputs || [];
+  if (!inputs.length) { applyRoutinePayload(p); return; }
+  const vals = {};
+  const body = openSheet(`Run “${p.name}”`, inputs.map(inp => {
+    vals[inp.key] = inp.default;
+    if (inp.kind === "time") return `
+      <div class="field"><label>${esc(inp.label)}</label>
+        <input type="time" data-inp="${inp.key}" value="${esc(inp.default||"22:00")}" style="background:var(--input);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:15px;color:var(--text);width:100%"></div>`;
+    const step = inp.kind === "minutes" ? 5 : 1;
+    return `
+      <div class="field"><label>${esc(inp.label)}</label>
+        <input type="number" data-inp="${inp.key}" step="${step}" min="${inp.kind==="minutes"?0:16}" max="${inp.kind==="minutes"?720:32}" value="${inp.default ?? (inp.kind==="minutes"?30:22)}"></div>`;
+  }).join("") + `<button class="btn primary block" id="inpRun">${icon("i-play")}Run scene</button>`);
+  body.querySelectorAll("[data-inp]").forEach(el => el.onchange = () => { vals[el.dataset.inp] = el.value; });
+  body.querySelector("#inpRun").onclick = () => {
+    body.querySelectorAll("[data-inp]").forEach(el => { vals[el.dataset.inp] = el.value; });
+    closeSheet();
+    applyRoutinePayload(p, vals);
+  };
 }
 function renderHomeBottom() {
   const pinned = allScenes().filter(p => p.pinHome);
   const el = $("#homeBottom");
+  // smart buttons: too many pinned scenes ⇒ icons only
+  const iconOnly = pinned.length > 4;
   el.innerHTML = pinned.length ? `<div class="qb-row">${pinned.map(p =>
-    `<button class="qb" data-pin="${p.id}"><span class="e">${esc(p.emoji || "✨")}</span><span class="qb-nm">${esc(p.name)}</span></button>`).join("")}</div>` : "";
+    `<button class="qb ${iconOnly?"icon-only":""}" data-pin="${p.id}" title="${esc(p.name)}"><span class="e">${esc(p.emoji || "✨")}</span>${iconOnly?"":`<span class="qb-nm">${esc(p.name)}</span>`}</button>`).join("")}</div>` : "";
   el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => {
-    const p = allScenes().find(x => x.id === b.dataset.pin); if (p) applyRoutinePayload(p);
+    const p = allScenes().find(x => x.id === b.dataset.pin); if (p) runScene(p);
   });
 }
 function renderBudgetBanner() {
@@ -1493,7 +1930,13 @@ const airflow = { parts: [], alpha: 0, raf: null };
 function sizeAirflow() {
   const cv = $("#airflow"), hero = $("#hero");
   const dpr = Math.min(window.devicePixelRatio||1, 2);
-  cv.width = hero.offsetWidth*dpr; cv.height = hero.offsetHeight*dpr;
+  const w = hero.offsetWidth, h = hero.offsetHeight;
+  // iPhone fix: only resize the backing store when it actually changed, and keep
+  // it exactly in sync with the card — a stale/mismatched canvas is what left
+  // blue streaks along the bottom of the wind box on iOS.
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) {
+    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  }
   cv.getContext("2d").setTransform(dpr,0,0,dpr,0,0);
   if (!airflow.parts.length) {
     for (let i=0;i<32;i++) airflow.parts.push({
@@ -1514,6 +1957,11 @@ function airflowLoop(ts) {
   airflow.alpha += (target - airflow.alpha)*.04;
   ctx.clearRect(0,0,W,H);
   if (airflow.alpha < .02) return;
+  // clip particles to the card's rounded rect so nothing bleeds past its edges
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(0, 0, W, H, 26); else ctx.rect(0, 0, W, H);
+  ctx.clip();
   const zs = Object.values(zones());
   const openRatio = zs.length ? zs.filter(z => z.state === "open").length / zs.length : 0;
   const strength = 0.3 + 0.7 * openRatio;   // wind strength follows fan AND rooms open
@@ -1538,8 +1986,14 @@ function airflowLoop(ts) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+  ctx.restore();   // end rounded-rect clip
 }
 window.addEventListener("resize", () => { sizeAirflow(); if (S.view==="stats") drawAllCharts(); if (S.state) renderHome(); });
+// keep the wind canvas sized to the card even when iOS resizes it without a
+// window resize event (toolbar collapse, rotation, PWA launch)
+if (window.ResizeObserver) {
+  new ResizeObserver(() => { sizeAirflow(); }).observe($("#hero"));
+}
 /* ============================= ROOMS (compact list) ============================= */
 /* duration label: 45m · 1h · 1h 5m */
 function fmtDur(m) {
@@ -1722,7 +2176,7 @@ function autoCardHTML(a) {
         <div class="name">${esc(a.name)}</div>
         <button class="switch ${a.enabled!==false?"on":""}" data-atoggle="${a.id}"></button>
       </div>
-      <div class="when">When ${esc((a.when&&a.when.conditions||[]).map(condText).join(a.when&&a.when.op==="or"?" OR ":" AND "))}</div>
+      <div class="when">${a.prebuilt ? esc(a.hint||"Turn on to run") : "When " + esc((a.when&&a.when.conditions||[]).map(condText).join(a.when&&a.when.op==="or"?" OR ":" AND "))}${a.once?" · runs once":""}${a.precool&&a.precool.enabled?` · pre-condition by ${esc(a.precool.by||"")}`:""}</div>
       <div class="row" style="gap:6px;align-items:flex-end">
         <div class="scene-meta" style="flex:1;min-width:0">${esc(uiActions(a).map(actText).join(", "))}</div>
         <button class="scene-edit" style="position:static;flex:none" data-aedit="${a.id}">${icon("i-edit")}</button>
@@ -1747,7 +2201,7 @@ function renderRoutines() {
   grid.querySelectorAll("[data-apply]").forEach(c => c.onclick = ev => {
     if (ev.target.closest("[data-edit]")) return;
     const p = allScenes().find(x => x.id === c.dataset.apply);
-    if (p) applyRoutinePayload(p);
+    if (p) runScene(p);
   });
   grid.querySelectorAll("[data-edit]").forEach(b => b.onclick = ev => {
     ev.stopPropagation();
@@ -1839,13 +2293,115 @@ function sceneEditor(p) {
       <div class="lbl"><div class="t">Show on Home</div><div class="s">Pin this scene as a button at the bottom of Home</div></div>
       <button class="switch ${p&&p.pinHome?"on":""}" id="scPin"></button>
     </div>
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:10px">
+      <div class="lbl"><div class="t">Pin to tablet</div><div class="s">Show this scene on the wall-tablet dashboard</div></div>
+      <button class="switch ${p&&p.pinTablet?"on":""}" id="scTablet"></button>
+    </div>
     <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:16px">
       <div class="lbl"><div class="t">Local only</div><div class="s">Only on this device; cannot be used in automations</div></div>
       <button class="switch ${p&&p.local?"on":""}" id="scLocal"></button>
     </div>
+    <div class="field"><label>Ask when run</label>
+      <div class="hint" style="margin-bottom:8px">Prompt for values each time this scene runs — e.g. the target temperature or the time.</div>
+      <div id="scInputs"></div>
+      <button class="btn small block" id="scAddInput">${icon("i-plus")}Add input</button>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:16px">
+      <div class="set-row" style="border:none;padding:0 0 4px">
+        <div class="lbl"><div class="t">Pre-cool / pre-heat</div><div class="s">Reach a temperature by a time — BetterAir works backwards from logged cool-down rates. Needs enough logged data.</div></div>
+        <button class="switch ${p&&p.precool&&p.precool.enabled?"on":""}" id="scPrecool"></button>
+      </div>
+      <div id="scPrecoolFields" style="display:${p&&p.precool&&p.precool.enabled?"block":"none"};margin-top:10px">
+        <div class="field"><label>Room</label><select id="pcZone">
+          ${zoneIds().filter(id=>zones()[id].type!==0).map(id=>`<option value="${id}" ${p&&p.precool&&p.precool.zone===id?"selected":""}>${esc(zName(id))}</option>`).join("")}
+        </select></div>
+        <div class="row" style="margin-bottom:14px">
+          <div class="field" style="flex:1;margin:0"><label>Target °C</label>
+            <div class="stepper" id="pcTemp"><button data-d="-1">${icon("i-minus")}</button><span class="val">${(p&&p.precool&&p.precool.temp)||22}°</span><button data-d="1">${icon("i-plus")}</button></div>
+          </div>
+          <div class="field" style="flex:1;margin:0"><label>By</label>
+            <input type="time" id="pcBy" value="${(p&&p.precool&&p.precool.by)||"22:00"}" style="background:var(--input);border:1px solid var(--border);border-radius:14px;padding:11px 12px;font-size:15px;color:var(--text);width:100%"></div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1;margin:0"><label>Mode</label><select id="pcMode">
+            <option value="cool" ${p&&p.precool&&p.precool.mode==="heat"?"":"selected"}>Cool</option>
+            <option value="heat" ${p&&p.precool&&p.precool.mode==="heat"?"selected":""}>Heat</option>
+          </select></div>
+          <div class="field" style="flex:1;margin:0"><label>Fan</label><select id="pcFan">
+            ${Object.entries(FANS).map(([k,l])=>`<option value="${k}" ${p&&p.precool&&p.precool.fan===k?"selected":""}>${l}</option>`).join("")}
+          </select></div>
+        </div>
+        <div class="hint" id="pcHint" style="margin-top:8px"></div>
+      </div>
+    </div>
     <button class="btn primary block" id="scSave">${icon("i-check")}Save scene</button>
     ${!isNew?`<button class="btn danger block" id="scDelete" style="margin-top:10px">${icon("i-trash")}Delete scene</button>`:""}`);
-  let pin = !!(p && p.pinHome), localOnly = !!(p && p.local);
+  let pin = !!(p && p.pinHome), pinTablet = !!(p && p.pinTablet), localOnly = !!(p && p.local);
+  let inputs = JSON.parse(JSON.stringify((p && p.inputs) || []));
+  let precoolOn = !!(p && p.precool && p.precool.enabled);
+  let pcTemp = (p && p.precool && p.precool.temp) || 22;
+  body.querySelector("#scTablet").onclick = e => { pinTablet = !pinTablet; e.currentTarget.classList.toggle("on", pinTablet); };
+  const pcSw = body.querySelector("#scPrecool");
+  pcSw.onclick = () => {
+    precoolOn = !precoolOn;
+    pcSw.classList.toggle("on", precoolOn);
+    body.querySelector("#scPrecoolFields").style.display = precoolOn ? "block" : "none";
+    paintInputs();
+  };
+  body.querySelectorAll("#pcTemp button").forEach(b => b.onclick = () => {
+    pcTemp = Math.max(16, Math.min(32, pcTemp + Number(b.dataset.d)));
+    body.querySelector("#pcTemp .val").textContent = pcTemp + "°";
+  });
+  api("/api/coolrates").then(r => {
+    const hint = body.querySelector("#pcHint");
+    if (!hint) return;
+    const zid = body.querySelector("#pcZone").value;
+    const info = (r.zones || {})[zid] || {};
+    const c = info.cool;
+    hint.textContent = c && c.sufficient
+      ? `Logged cool-down: ${c.rate.toFixed(2)}°/min (${c.minutes} min of data) — timing is reliable.`
+      : "Not enough logged cooling data for this room yet — pre-conditioning stays inactive until there is.";
+  }).catch(()=>{});
+  function inputTargets() {
+    const t = [["system.setTemp", "System target temp"], ["duration", "Run duration (min)"]];
+    zoneIds().filter(id => zones()[id].type !== 0).forEach(id => t.push([`zone.${id}.setTemp`, `${zName(id)} target temp`]));
+    if (precoolOn) t.push(["precool.by", "Pre-condition by time"]);
+    return t;
+  }
+  function paintInputs() {
+    const wrap = body.querySelector("#scInputs");
+    wrap.innerHTML = inputs.map((inp, ii) => `
+      <div class="tou-row" data-ii="${ii}">
+        <button class="rm" data-rminput style="position:static;width:26px;height:26px;color:var(--text3)">${icon("i-x")}</button>
+        <input type="text" data-if="label" value="${esc(inp.label)}" placeholder="Label" style="flex:1;min-width:90px;background:var(--card-solid);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
+        <select data-if="kind">
+          <option value="temp" ${inp.kind==="temp"?"selected":""}>Temperature</option>
+          <option value="minutes" ${inp.kind==="minutes"?"selected":""}>Minutes</option>
+          <option value="time" ${inp.kind==="time"?"selected":""}>Time</option>
+        </select>
+        <select data-if="target">${inputTargets().map(([v,l])=>`<option value="${v}" ${inp.target===v?"selected":""}>${esc(l)}</option>`).join("")}</select>
+        ${inp.kind==="time"
+          ? `<input type="time" data-if="default" value="${esc(inp.default||"22:00")}" style="width:104px">`
+          : `<input type="number" data-if="default" step="${inp.kind==="minutes"?5:1}" value="${inp.default ?? (inp.kind==="minutes"?30:22)}" style="width:80px">`}
+      </div>`).join("");
+    wrap.querySelectorAll("[data-ii]").forEach(row => {
+      const ii = Number(row.dataset.ii), inp = inputs[ii];
+      row.querySelector("[data-rminput]").onclick = () => { inputs.splice(ii, 1); paintInputs(); };
+      row.querySelectorAll("[data-if]").forEach(el => el.onchange = () => {
+        inp[el.dataset.if] = el.value;
+        if (el.dataset.if === "kind") {
+          inp.default = el.value === "time" ? "22:00" : el.value === "minutes" ? 30 : 22;
+          if (el.value === "time" && !String(inp.target).endsWith(".by")) inp.target = "precool.by";
+          paintInputs();
+        }
+      });
+    });
+  }
+  body.querySelector("#scAddInput").onclick = () => {
+    inputs.push({ key: "i" + Math.random().toString(36).slice(2, 7), label: "Temperature", kind: "temp", target: "system.setTemp", default: 22 });
+    paintInputs();
+  };
+  paintInputs();
   body.querySelector("#scAction").onchange = e => {
     action = e.target.value;
     body.querySelector("#scSettingsWrap").style.display = action === "settings" ? "block" : "none";
@@ -1885,7 +2441,13 @@ function sceneEditor(p) {
       payload = { [AC]: { info: { state:"on", mode:manual.mode, setTemp:manual.setTemp, fan:manual.fan }, zones: zp } };
     }
     const duration = action === "settings" ? (Number(body.querySelector("#scDuration").value) || 0) : 0;
-    const rec = { name, emoji, action, payload, duration, pinHome: pin, local: localOnly };
+    const precool = precoolOn ? {
+      enabled: true, zone: body.querySelector("#pcZone").value, temp: pcTemp,
+      by: body.querySelector("#pcBy").value || "22:00",
+      mode: body.querySelector("#pcMode").value, fan: body.querySelector("#pcFan").value,
+    } : { enabled: false };
+    const rec = { name, emoji, action, payload, duration, pinHome: pin, pinTablet, local: localOnly,
+                  inputs: inputs.filter(i => i.label), precool };
     if (localOnly) {
       const id = (p && p.local) ? p.id : "L" + Math.random().toString(36).slice(2, 9);
       const ls = localScenes(); ls[id] = Object.assign({}, rec, { id, local:true }); saveLocalScenes(ls);
@@ -1897,7 +2459,7 @@ function sceneEditor(p) {
         const r = await api("/api/presets","POST",Object.assign({}, rec, { id: p && !p.local ? p.id : undefined }));
         S.presets.presets[r.id] = Object.assign({}, rec, { id:r.id, local:false });
         toast(`Scene “${name}” saved`, "i-wand");
-      } catch(e){ toast("Couldn't save scene", "i-info"); return; }
+      } catch(e){ toast(String(e.message)==="400" ? "Limit of 50 scenes reached" : "Couldn't save scene", "i-info"); return; }
     }
     closeSheet(); renderRoutines(); renderHomeBottom();
   };
@@ -1927,17 +2489,22 @@ function newCond(type) {
 }
 function newAct(type) {
   if (type==="preset") return { type, id: Object.keys(S.presets.presets)[0]||"" };
-  if (type==="zone") return { type, zone: zoneIds()[0]||"z01", field:"state", value:"open" };
+  if (type==="zone") return { type, zones: [zoneIds()[0]||"z01"], field:"state", value:"open" };
   return { type:"system", field:"state", value:"on" };
 }
+function actZones(a) { return a.zones || (a.zone ? [a.zone] : []); }
 function actToPayload(a) {
-  if (a.type==="preset") return null;
+  if (a.type==="preset" || a.type==="vacation") return null;
   let v = a.value;
   if (["setTemp","value","countDownToOff","countDownToOn","myZone"].includes(a.field)) v = Number(v);
   if (a.type==="zone") {
-    // never send manual damper % to a room that has a temperature sensor
-    if (a.field === "value" && (zones()[a.zone]||{}).type !== 0) return {};
-    return { [AC]: { zones: { [a.zone]: { [a.field]: v } } } };
+    const zp = {};
+    for (const zid of actZones(a)) {
+      // never send manual damper % to a room that has a temperature sensor
+      if (a.field === "value" && (zones()[zid]||{}).type !== 0) continue;
+      zp[zid] = { [a.field]: v };
+    }
+    return { [AC]: { zones: zp } };
   }
   return { [AC]: { info: { [a.field]: v } } };
 }
@@ -1952,20 +2519,25 @@ function condText(c) {
 }
 function actText(a) {
   if (a.type==="preset") { const p = S.presets.presets[a.id]; return `apply scene “${p?p.name:a.id}”`; }
+  if (a.type==="vacation") return "all rooms · fan mode · high · 30 min";
   const dur = a.duration ? ` for ${a.duration} min` : "";
-  if (a.type==="zone") return `${zName(a.zone)} → ${a.field} ${a.value}${dur}`;
+  if (a.type==="zone") return `${actZones(a).map(zName).join(", ")} → ${a.field} ${a.value}${dur}`;
   if (a.type==="set") { const u = storedActToUi(a); return u ? actText(u) : "change settings"; }
   return `${a.field} → ${a.value}${dur}`;
 }
 /* stored actions ({type:"set",payload}) -> builder UI shape */
 function storedActToUi(a) {
+  if (a.type === "vacation") return { type:"vacation" };
   if (a.type !== "set" || !a.payload || !a.payload[AC]) return a.type==="preset" ? a : null;
   const p = a.payload[AC];
   let ui = null;
   if (p.info) { const f = Object.keys(p.info)[0]; ui = { type:"system", field:f, value:p.info[f] }; }
   else if (p.zones) {
-    const zid = Object.keys(p.zones)[0], f = Object.keys(p.zones[zid])[0];
-    ui = { type:"zone", zone:zid, field:f, value:p.zones[zid][f] };
+    const zids = Object.keys(p.zones);
+    if (zids.length) {
+      const f = Object.keys(p.zones[zids[0]])[0];
+      ui = { type:"zone", zones:zids, field:f, value:p.zones[zids[0]][f] };
+    }
   }
   if (ui && a.duration) ui.duration = a.duration;
   return ui;
@@ -2024,13 +2596,56 @@ function autoBuilder(a) {
         <div class="hint">Minimum gap between runs. Triggers fire once when conditions become true.</div>
       </div>
     </div>
-    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:16px">
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:10px">
       <div class="lbl"><div class="t">Enabled</div></div>
       <button class="switch ${rule.enabled!==false?"on":""}" id="abEnabled"></button>
     </div>
+    <div class="set-row" style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:10px">
+      <div class="lbl"><div class="t">Run once</div><div class="s">Runs a single time, then deletes itself (recoverable in Recently Deleted)</div></div>
+      <button class="switch ${rule.once?"on":""}" id="abOnce"></button>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:16px">
+      <div class="set-row" style="border:none;padding:0 0 4px">
+        <div class="lbl"><div class="t">Pre-cool / pre-heat</div><div class="s">Reach a temperature by a time, daily while enabled. Uses logged cool-down rates; inactive until enough data exists.</div></div>
+        <button class="switch ${rule.precool&&rule.precool.enabled?"on":""}" id="abPrecool"></button>
+      </div>
+      <div id="abPrecoolFields" style="display:${rule.precool&&rule.precool.enabled?"block":"none"};margin-top:10px">
+        <div class="field"><label>Room</label><select id="abPcZone">
+          ${zoneIds().filter(id=>zones()[id].type!==0).map(id=>`<option value="${id}" ${rule.precool&&rule.precool.zone===id?"selected":""}>${esc(zName(id))}</option>`).join("")}
+        </select></div>
+        <div class="row" style="margin-bottom:14px">
+          <div class="field" style="flex:1;margin:0"><label>Target °C</label>
+            <div class="stepper" id="abPcTemp"><button data-d="-1">${icon("i-minus")}</button><span class="val">${(rule.precool&&rule.precool.temp)||22}°</span><button data-d="1">${icon("i-plus")}</button></div>
+          </div>
+          <div class="field" style="flex:1;margin:0"><label>By</label>
+            <input type="time" id="abPcBy" value="${(rule.precool&&rule.precool.by)||"22:00"}" style="background:var(--input);border:1px solid var(--border);border-radius:14px;padding:11px 12px;font-size:15px;color:var(--text);width:100%"></div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1;margin:0"><label>Mode</label><select id="abPcMode">
+            <option value="cool" ${rule.precool&&rule.precool.mode==="heat"?"":"selected"}>Cool</option>
+            <option value="heat" ${rule.precool&&rule.precool.mode==="heat"?"selected":""}>Heat</option>
+          </select></div>
+          <div class="field" style="flex:1;margin:0"><label>Fan</label><select id="abPcFan">
+            ${Object.entries(FANS).map(([k,l])=>`<option value="${k}" ${rule.precool&&rule.precool.fan===k?"selected":""}>${l}</option>`).join("")}
+          </select></div>
+        </div>
+      </div>
+    </div>
     <button class="btn primary block" id="abSave">${icon("i-check")}Save automation</button>
-    ${!isNew?`<button class="btn block" id="abRun" style="margin-top:10px">${icon("i-play")}Run now</button>
-    <button class="btn danger block" id="abDelete" style="margin-top:10px">${icon("i-trash")}Delete</button>`:""}`);
+    <button class="btn block" id="abRun" style="margin-top:10px">${icon("i-play")}Run actions now</button>
+    ${!isNew?`<button class="btn danger block" id="abDelete" style="margin-top:10px">${icon("i-trash")}Delete</button>`:""}`);
+  let abPcTemp = (rule.precool && rule.precool.temp) || 22;
+  body.querySelector("#abOnce").onclick = e => { rule.once = !rule.once; e.currentTarget.classList.toggle("on", rule.once); };
+  body.querySelector("#abPrecool").onclick = e => {
+    rule.precool = rule.precool || {};
+    rule.precool.enabled = !rule.precool.enabled;
+    e.currentTarget.classList.toggle("on", rule.precool.enabled);
+    body.querySelector("#abPrecoolFields").style.display = rule.precool.enabled ? "block" : "none";
+  };
+  body.querySelectorAll("#abPcTemp button").forEach(b => b.onclick = () => {
+    abPcTemp = Math.max(16, Math.min(32, abPcTemp + Number(b.dataset.d)));
+    body.querySelector("#abPcTemp .val").textContent = abPcTemp + "°";
+  });
 
   function paintConds() {
     const wrap = body.querySelector("#abConds");
@@ -2083,8 +2698,11 @@ function autoBuilder(a) {
       let fields = "";
       if (act.type==="preset") fields = `
         <select data-f="id">${Object.values(S.presets.presets).filter(p=>!p.quick).map(p=>`<option value="${p.id}" ${act.id===p.id?"selected":""}>${esc(p.emoji||"")} ${esc(p.name)}</option>`).join("")||'<option value="">— no scenes yet —</option>'}</select>`;
+      else if (act.type==="vacation") fields = `<span style="font-size:12.5px;color:var(--text2)">All rooms open · fan mode · high speed · 30 minutes</span>`;
       else if (act.type==="zone") fields = `
-        <select data-f="zone">${zoneIds().filter(id=>act.field!=="value"||zones()[id].type===0).map(id=>`<option value="${id}" ${act.zone===id?"selected":""}>${esc(zName(id))}</option>`).join("")}</select>
+        <div style="width:100%;display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">
+          ${zoneIds().filter(id=>act.field!=="value"||zones()[id].type===0).map(id=>`<button type="button" class="chip ${actZones(act).includes(id)?"on":""}" data-zpick="${id}" style="padding:5px 10px;font-size:11.5px">${esc(zName(id))}</button>`).join("")}
+        </div>
         <select data-f="field"><option value="state" ${act.field==="state"?"selected":""}>Open/close</option><option value="setTemp" ${act.field==="setTemp"?"selected":""}>Target °C</option><option value="value" ${act.field==="value"?"selected":""}>Damper %</option></select>
         ${act.field==="state"?`<select data-f="value"><option value="open" ${act.value==="open"?"selected":""}>open</option><option value="close" ${act.value==="close"?"selected":""}>close</option></select>`:`<input type="number" step="${act.field==="setTemp"?"1":"5"}" data-f="value" value="${act.value}" style="width:84px">`}`;
       else fields = `
@@ -2103,7 +2721,7 @@ function autoBuilder(a) {
                     (act.type==="zone" && act.field==="state" && act.value==="open");
       return `<div class="act-row" data-ai="${ai}">
         <button class="rm" data-rm>${icon("i-x")}</button>
-        <select data-f="type"><option value="system" ${act.type==="system"?"selected":""}>Set system</option><option value="zone" ${act.type==="zone"?"selected":""}>Set room</option><option value="preset" ${act.type==="preset"?"selected":""}>Apply scene</option></select>
+        <select data-f="type"><option value="system" ${act.type==="system"?"selected":""}>Set system</option><option value="zone" ${act.type==="zone"?"selected":""}>Set room</option><option value="preset" ${act.type==="preset"?"selected":""}>Apply scene</option>${act.type==="vacation"?'<option value="vacation" selected>Vacation run</option>':""}</select>
         <div class="act-fields">${fields}</div>
         ${durOn?`<div class="act-dur">${icon("i-timer")}<span>for</span><input type="number" data-f="duration" step="5" min="0" max="720" value="${act.duration||0}"><span>min · 0 = no timer</span></div>`:""}
       </div>`;
@@ -2112,6 +2730,14 @@ function autoBuilder(a) {
       const ai = Number(row.dataset.ai), act = rule.actions[ai];
       row.querySelector("[data-rm]").onclick = () => { rule.actions.splice(ai,1); paintActs(); };
       row.querySelector('[data-f="type"]').onchange = e => { rule.actions[ai] = newAct(e.target.value); paintActs(); };
+      row.querySelectorAll("[data-zpick]").forEach(ch => ch.onclick = () => {
+        const zid = ch.dataset.zpick;
+        act.zones = actZones(act).slice();
+        if (act.zones.includes(zid)) act.zones = act.zones.filter(x => x !== zid);
+        else act.zones.push(zid);
+        delete act.zone;
+        ch.classList.toggle("on", act.zones.includes(zid));
+      });
       row.querySelectorAll("[data-f]").forEach(inp => {
         if (inp.dataset.f==="type") return;
         inp.onchange = () => {
@@ -2143,31 +2769,49 @@ function autoBuilder(a) {
     body.querySelector("#abName").value = rule.name;
     paintConds(); paintActs();
   };
-  body.querySelector("#abSave").onclick = async () => {
+  function collectRule() {
     rule.name = body.querySelector("#abName").value.trim() || "Untitled automation";
     rule.cooldown = Number(body.querySelector("#abCooldown").value)||0;
+    if (rule.precool && rule.precool.enabled) {
+      rule.precool = { enabled:true, zone: body.querySelector("#abPcZone").value, temp: abPcTemp,
+        by: body.querySelector("#abPcBy").value || "22:00",
+        mode: body.querySelector("#abPcMode").value, fan: body.querySelector("#abPcFan").value };
+    }
     rule.actions = rule.actions.map(act => {
       if (act.type==="preset") return { type:"preset", id:act.id };
+      if (act.type==="vacation") return { type:"vacation" };
       const stored = { type:"set", payload: actToPayload(act) };
       const dur = Number(act.duration) || 0;
       if (dur > 0) {
         if (act.type==="system" && act.field==="state" && act.value==="on") { stored.duration = dur; stored.timerTarget = "system"; }
-        else if (act.type==="zone" && act.field==="state" && act.value==="open") { stored.duration = dur; stored.timerTarget = act.zone; }
+        else if (act.type==="zone" && act.field==="state" && act.value==="open") {
+          const zs = actZones(act);
+          stored.duration = dur;
+          if (zs.length > 1) stored.timerTargets = zs; else stored.timerTarget = zs[0];
+        }
       }
       return stored;
     });
+    return rule;
+  }
+  body.querySelector("#abSave").onclick = async () => {
+    collectRule();
     const stored = JSON.parse(JSON.stringify(rule));
     try {
       const r = await api("/api/automations","POST",stored);
       S.autos[r.id] = Object.assign({}, stored, { id:r.id });
       toast(`Automation “${rule.name}” saved`, "i-bolt");
       closeSheet(); renderRoutines();
-    } catch(e){ toast("Couldn't save automation", "i-info"); }
+    } catch(e){
+      if (String(e.message) === "400") toast("Limit of 50 automations reached", "i-info");
+      else toast("Couldn't save automation", "i-info");
+    }
   };
-  const runBtn = body.querySelector("#abRun");
-  if (runBtn) runBtn.onclick = async () => {
-    await api(`/api/automations/${a.id}/run`, "POST").catch(()=>{});
-    toast("Automation executed", "i-bolt"); loadAutoLog();
+  body.querySelector("#abRun").onclick = async () => {
+    // dry-run: execute the actions as currently edited, without waiting for a trigger
+    const draft = JSON.parse(JSON.stringify(collectRule()));
+    await api("/api/automations/test", "POST", { actions: draft.actions, name: draft.name }).catch(()=>{});
+    toast("Actions executed", "i-bolt"); loadAutoLog();
   };
   const del = body.querySelector("#abDelete");
   if (del) del.onclick = async () => {
@@ -2178,7 +2822,8 @@ function autoBuilder(a) {
 }
 
 /* ============================= INSIGHTS ============================= */
-const RANGES = [[24,"24h"],[168,"7d"],[720,"30d"],[4320,"6mo"]];
+const ALL_RANGES = [[24,"24h"],[168,"7d"],[720,"30d"],[4320,"6mo"]];
+function activeRanges() { return ALL_RANGES.filter(([h]) => h !== 4320 || !((S.settings.ui||{}).hide6m)); }
 /* section key -> label -> elements shown/hidden from Settings */
 const INSIGHT_SECTIONS = [
   ["summary", "Cost summary", ["#costCard"]],
@@ -2191,6 +2836,8 @@ const INSIGHT_SECTIONS = [
   ["roomcost", "Cost per room", ["#card-roomcost", "#title-roomcost", "#roomCostGrid"]],
   ["runtime", "Runtime", ["#card-runtime"]],
   ["analytics", "Room analytics", ["#title-analytics", "#analyticsGrid"]],
+  ["coolrate", "Cool-down rates", ["#title-coolrate", "#coolrateCard"]],
+  ["activity", "Activity", ["#title-activity", "#activityCard"]],
 ];
 function insightOn(k) { const p = (S.settings.ui || {}).insights || {}; return p[k] !== false; }
 function applyInsightPrefs() {
@@ -2203,7 +2850,7 @@ function spanHours() { return S.date ? 24 : S.range; }
 function statsQuery() { return S.date ? `date=${S.date}` : `hours=${S.range}`; }
 async function loadStats() {
   const dateLbl = S.date ? new Date(S.date+"T12:00:00").toLocaleDateString([],{day:"numeric",month:"short"}) : "Pick a day";
-  $("#rangeRow").innerHTML = RANGES.map(([h,l])=>`<button class="chip ${!S.date&&S.range===h?"on":""}" data-range="${h}">${l}</button>`).join("") +
+  $("#rangeRow").innerHTML = activeRanges().map(([h,l])=>`<button class="chip ${!S.date&&S.range===h?"on":""}" data-range="${h}">${l}</button>`).join("") +
     `<button class="chip ${S.date?"on":""}" id="datePick">${icon("i-cal")}${dateLbl}</button>` +
     `<button class="chip ${showTargets?"on":""}" id="tgtToggle">${icon("i-flat")}Targets</button>`;
   $$("#rangeRow [data-range]").forEach(c => c.onclick = () => { S.range = Number(c.dataset.range); S.date = null; loadStats(); });
@@ -2221,6 +2868,94 @@ async function loadStats() {
     renderLegend(); renderUsageLegend(); renderRoomCostLegend();
     applyInsightPrefs(); drawAllCharts(); renderAnalytics(); renderRoomCostBoxes();
   } catch(e){ /* keep previous graphs */ }
+  loadReport();
+  api("/api/coolrates").then(r => { S.coolrates = r; renderCoolrate(); }).catch(()=>{});
+  api("/api/activity").then(r => { S.activity = r.activity||[]; renderActivity(); }).catch(()=>{});
+}
+/* graph x-axis labels per timeframe — short enough to never overlap */
+function axisLabel(t, spanH) {
+  const d = new Date(t*1000);
+  if (spanH >= 4320) return d.toLocaleDateString([],{month:"short"});          // 6mo+: months only
+  if (spanH >= 720) return `${d.getDate()}/${d.getMonth()+1}`;                 // 30d: d/m
+  if (spanH >= 168) return d.toLocaleDateString([],{weekday:"short"});         // 7d: weekdays
+  return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});           // 24h: time
+}
+async function loadReport() {
+  try {
+    const r = await api("/api/report");
+    S.report = r.available ? r.report : null;
+    renderReportCard();
+    renderDashWidgetIf("review");
+  } catch(e){}
+}
+function renderReportCard() {
+  const el = $("#reportCard");
+  if (!el) return;
+  if (!S.report) { el.style.display = "none"; return; }
+  el.style.display = "flex";
+  el.innerHTML = `<span class="r-emoji">🎁</span>
+    <div style="flex:1;min-width:0"><div class="r-t">${esc(S.report.label)} report card</div>
+    <div class="r-s">$${S.report.cost.toFixed(2)} · ${S.report.kwh} kWh${S.report.busiest?` · busiest: ${esc(S.report.busiest.name)}`:""}</div></div>
+    <button class="btn small primary" id="repOpen">Open</button>`;
+  el.querySelector("#repOpen").onclick = openReport;
+}
+function openReport() {
+  const r = S.report;
+  if (!r) return;
+  const stat = (v,k) => `<div class="rep-stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+  openSheet(`${r.label} — your month in air`, `
+    <div class="rep-hero">
+      <div class="mo">${esc(r.label)}</div>
+      <div class="big">$${r.cost.toFixed(2)}</div>
+      <div class="sub">${r.kwh} kWh · ${r.days} days · avg $${r.avgDaily.toFixed(2)}/day</div>
+    </div>
+    <div class="rep-grid">
+      ${stat(r.runtimeH+" h","System runtime")}
+      ${stat(r.busiest?esc(r.busiest.name):"—","Busiest room")}
+      ${stat(r.busiest?r.busiest.share+"%":"—","Busiest room share")}
+      ${stat(r.solar.coverage+"%","Solar coverage")}
+      ${stat(r.cool.fastestName?esc(r.cool.fastestName):"—","Cools fastest")}
+      ${stat(r.cool.slowestName?esc(r.cool.slowestName):"—","Cools slowest")}
+    </div>
+    ${r.solar.kwh>0?`<div class="solar-live" style="margin-bottom:12px">${icon("i-sun")}Solar generated ${r.solar.kwh} kWh — ${r.solar.usedKwh} kWh offset your aircon</div>`:""}
+    ${r.peakDay?`<div class="cost-meta" style="margin-bottom:10px">Priciest day: ${esc(r.peakDay.date)} ($${r.peakDay.cost.toFixed(2)})${r.windowEvents?` · window guard acted ${r.windowEvents}×`:""}${r.budgetExceedDays?` · budget exceeded ${r.budgetExceedDays} day(s)`:""}</div>`:""}
+    <div class="chart-title" style="padding:0 0 4px">Room costs</div>
+    ${r.rooms.map(rm=>`<div class="set-row" style="padding:8px 4px"><div class="lbl"><div class="t" style="font-size:13.5px">${esc(rm.name)}</div></div><div style="font-weight:700">$${rm.cost.toFixed(2)} <span style="color:var(--text3);font-weight:500;font-size:12px">${rm.kwh} kWh</span></div></div>`).join("")}
+    <div class="chart-title" style="padding:12px 0 4px">Tips</div>
+    ${r.tips.map(t=>`<div class="rep-tip">${icon("i-bolt")}<span>${esc(t)}</span></div>`).join("")}
+    <div class="cost-meta" style="margin-top:12px">Available for the first 3 days of the month.</div>`);
+}
+function renderCoolrate() {
+  const el = $("#coolrateCard");
+  if (!el) return;
+  const r = S.coolrates;
+  if (!r || !Object.keys(r.zones||{}).length) {
+    el.innerHTML = `<div class="empty" style="padding:16px">Cool-down rates appear once rooms have logged cooling sessions.</div>`;
+    return;
+  }
+  const ids = zoneIds().filter(id => (r.zones[id]||{}).cool);
+  const head = r.fastest && r.slowest && r.fastest !== r.slowest
+    ? `<b>${esc(zName(r.fastest))}</b> cools fastest · <b>${esc(zName(r.slowest))}</b> cools slowest`
+    : r.fastest ? `<b>${esc(zName(r.fastest))}</b> cools fastest` : "";
+  el.innerHTML = (head?`<div class="cool-head">${head}</div>`:"") +
+    `<div class="analytics-grid">${ids.map(id => {
+      const c = r.zones[id].cool;
+      return `<div class="card an-card" style="border-left:3px solid ${zColor(id)}">
+        <div class="zn">${esc(zName(id))}</div>
+        <div class="cur">${c.rate.toFixed(2)}°<small style="font-size:12px;color:var(--text3)">/min</small></div>
+        <div class="rng">${c.minutes} min logged · ${c.sessions} sessions${c.sufficient?"":" · more data needed"}</div>
+      </div>`;
+    }).join("")}</div>`;
+}
+function renderActivity() {
+  const el = $("#activityCard");
+  if (!el) return;
+  const rows = (S.activity||[]).slice(-15).reverse();
+  el.innerHTML = rows.map(a => `
+    <div class="act-row">${icon("i-bolt")}
+      <div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
+      <span class="a-time">${new Date(a.t*1000).toLocaleString([],{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})}</span>
+    </div>`).join("") || `<div class="empty" style="padding:16px">No changes logged yet</div>`;
 }
 function drawAllCharts() { drawChart(); drawUsage(); drawModeChart(); drawCostChart(); drawRoomCostChart(); drawRunChart(); }
 /* shared line-chart appearance (same as Temperature) */
@@ -2243,8 +2978,8 @@ function lineChart(cv, H, series, yMin, yMax, yTicks, t0, t1) {
   });
   ctx.textAlign = "center";
   for (let i=0;i<=4;i++) {
-    const t = t0+(t1-t0)*i/4, d = new Date(t*1000);
-    const lbl = spanHours()<=24 ? d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString([],{day:"numeric",month:"short"});
+    const t = t0+(t1-t0)*i/4;
+    const lbl = axisLabel(t, spanHours());
     ctx.fillStyle = textC;
     ctx.fillText(lbl, Math.min(W-padR-18, Math.max(padL+16, X(t))), H-8);
   }
@@ -2378,29 +3113,174 @@ function renderBudgetCard(c) {
       <button class="btn small" id="budgetSave">Save</button>
     </div>
     <div class="cost-meta" style="margin-top:10px">Today $${b.spent.toFixed(2)}${b.daily>0?` of $${b.daily.toFixed(2)}`:""}${b.stage?` · action stage ${b.stage}`:""}</div>
-    ${b.daily>0?`<div style="height:6px;border-radius:99px;background:var(--input);margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:${pct>=100?"var(--danger)":pct>=80?"var(--warn)":"var(--accent)"}"></i></div>`:""}`;
+    ${b.daily>0?`<div style="height:6px;border-radius:99px;background:var(--input);margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:${pct>=100?"var(--danger)":pct>=80?"var(--warn)":"var(--accent)"}"></i></div>`:""}
+    <div class="row" style="margin-top:12px;gap:8px">
+      <button class="btn small" id="roomBudgetsBtn" style="flex:1">${icon("i-grid")}Room budgets</button>
+      <button class="btn small" id="pinBtn" style="flex:1">${icon("i-star")}PINs${b.pinGeneral||b.pinRooms?" · on":""}</button>
+    </div>`;
   $("#budgetSave").onclick = async () => {
     const daily = Number($("#budgetIn").value) || 0;
     const action = $("#budgetAction").value;
-    await api("/api/settings","POST",{config:{budgetDaily:daily, budgetAction:action}}).catch(()=>{});
-    toast(daily>0 ? `Daily budget $${daily.toFixed(2)} (${action})` : "Daily budget off", "i-check");
-    loadStats();
+    const save = pin => apiTry("/api/settings","POST",{config:{budgetDaily:daily, budgetAction:action}, pin});
+    const finish = () => { toast(daily>0 ? `Daily budget $${daily.toFixed(2)} (${action})` : "Daily budget off", "i-check"); loadStats(); };
+    let r = await save();
+    if (r.status === 403) {
+      promptPin("general", async pin => {
+        r = await save(pin);
+        if (r.status === 200) finish(); else toast("Wrong PIN", "i-info");
+      });
+      return;
+    }
+    finish();
   };
+  $("#roomBudgetsBtn").onclick = roomBudgetsSheet;
+  $("#pinBtn").onclick = pinSheet;
+}
+/* ---- per-room budgets ---- */
+function roomBudgetsSheet() {
+  const cfg = S.settings.config || {};
+  const rb = JSON.parse(JSON.stringify(cfg.roomBudgets || {}));
+  const live = (S.budget && S.budget.rooms) || {};
+  const body = openSheet("Room budgets", `
+    <div class="hint" style="margin-bottom:12px">Each room gets its own daily $ budget, running alongside the general budget. At the warning threshold the room switches to airflow control and tapers down in 5% steps; at 100% it closes and locks until overridden.</div>
+    ${zoneIds().map(id => {
+      const b = rb[id] || { daily: 0, warn: 70 };
+      const st = live[id];
+      return `<div style="border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:10px">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span style="font-weight:700;font-size:13.5px">${esc(zName(id))}</span>
+          ${st?`<span style="font-size:11.5px;color:${st.pct>=100?"var(--danger)":st.pct>=(b.warn||70)?"var(--warn)":"var(--text3)"};font-weight:650">$${st.spent.toFixed(2)} today${st.locked?" · locked":""}${st.override?" · overridden":""}</span>`:""}
+        </div>
+        <div class="row" style="gap:10px">
+          <div class="field" style="flex:1;margin:0"><label>$ / day (0 = off)</label>
+            <input type="number" step="0.5" min="0" max="50" data-rb="${id}" data-rbf="daily" value="${b.daily||0}"></div>
+          <div class="field" style="flex:1;margin:0"><label>Warn at %</label>
+            <input type="number" step="5" min="30" max="95" data-rb="${id}" data-rbf="warn" value="${b.warn||70}"></div>
+        </div>
+      </div>`;
+    }).join("")}
+    <button class="btn primary block" id="rbSave">${icon("i-check")}Save room budgets</button>`);
+  body.querySelectorAll("[data-rb]").forEach(el => el.onchange = () => {
+    const id = el.dataset.rb;
+    rb[id] = rb[id] || { daily: 0, warn: 70 };
+    rb[id][el.dataset.rbf] = Number(el.value) || 0;
+  });
+  body.querySelector("#rbSave").onclick = async () => {
+    const clean = {};
+    for (const id in rb) if ((rb[id].daily||0) > 0) clean[id] = rb[id];
+    const save = pin => apiTry("/api/settings","POST",{config:{roomBudgets:clean}, pin});
+    let r = await save();
+    if (r.status === 403) {
+      promptPin("rooms", async pin => {
+        r = await save(pin);
+        if (r.status === 200) { toast("Room budgets saved", "i-check"); closeSheet(); loadStats(); }
+        else toast("Wrong PIN", "i-info");
+      });
+      return;
+    }
+    toast("Room budgets saved", "i-check"); closeSheet(); loadStats();
+  };
+}
+/* ---- PIN management ---- */
+function pinSheet() {
+  const cfg = S.settings.config || {};
+  const body = openSheet("Budget PINs", `
+    <div class="hint" style="margin-bottom:14px">Optional PINs protect budget changes and overrides. Forgot one? Reset it by answering a maths question.</div>
+    ${[["general","General AC budget",cfg.pinBudget],["rooms","Room budgets",cfg.pinRooms]].map(([scope,label,set]) => `
+      <div class="set-row">
+        <div class="lbl"><div class="t">${label}</div><div class="s">${set?"PIN is set":"No PIN"}</div></div>
+        <button class="btn small" data-pinset="${scope}">${set?"Change":"Set"}</button>
+        ${set?`<button class="btn small" data-pinrst="${scope}">Forgot</button>
+        <button class="btn small danger" data-pinclr="${scope}">Remove</button>`:""}
+      </div>`).join("")}`);
+  body.querySelectorAll("[data-pinset]").forEach(b => b.onclick = () => pinEntrySheet(b.dataset.pinset, "set"));
+  body.querySelectorAll("[data-pinclr]").forEach(b => b.onclick = () => pinEntrySheet(b.dataset.pinclr, "clear"));
+  body.querySelectorAll("[data-pinrst]").forEach(b => b.onclick = () => pinResetSheet(b.dataset.pinrst));
+}
+/* forgotten PIN: answer a server-generated maths question, then set a new PIN */
+async function pinResetSheet(scope) {
+  const ch = await api("/api/pin/challenge").catch(()=>null);
+  if (!ch) { toast("Couldn't start reset", "i-info"); return; }
+  const body = openSheet("Reset PIN", `
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Answer to prove it's you:</div>
+    <div style="font-size:26px;font-weight:700;text-align:center;margin-bottom:14px">${esc(ch.question)} = ?</div>
+    <div class="field"><input type="number" id="pinAns" inputmode="numeric" placeholder="Answer"></div>
+    <button class="btn primary block" id="pinAnsOk">${icon("i-check")}Continue</button>`);
+  body.querySelector("#pinAnsOk").onclick = () => {
+    const answer = body.querySelector("#pinAns").value;
+    pinPad(async pin => {
+      const r = await apiTry("/api/pin","POST",{scope, action:"reset", pin, challengeId: ch.id, answer});
+      if (r.status === 200 && r.body && r.body.ok) { toast("PIN reset", "i-check"); if (S.view==="stats") loadStats(); }
+      else toast((r.body && r.body.error) || "Reset failed", "i-info");
+    }, "New PIN", "Choose a new 4–8 digit PIN");
+  };
+}
+function pinPad(onDone, title, sub) {
+  let buf = "";
+  const body = openSheet(title, `
+    <div style="font-size:13px;color:var(--text2);text-align:center">${sub||"Enter 4–8 digits"}</div>
+    <div class="pin-dots" id="pinDots"></div>
+    <div class="pin-pad" id="pinPad">
+      ${[1,2,3,4,5,6,7,8,9].map(n=>`button data-n="${n}">${n}</button>`).join("")}
+      <button class="fn" data-act="del">⌫</button>
+      <button data-n="0">0</button>
+      <button class="fn" data-act="ok">OK</button>
+    </div>`);
+  const paint = () => {
+    body.querySelector("#pinDots").innerHTML = Array.from({length: Math.max(4, buf.length)}, (_,i)=>`<i class="${i<buf.length?"f":""}"></i>`).join("");
+  };
+  body.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (buf.length < 8) { buf += b.dataset.n; paint(); haptic(4); } });
+  body.querySelector('[data-act="del"]').onclick = () => { buf = buf.slice(0,-1); paint(); };
+  body.querySelector('[data-act="ok"]').onclick = () => { if (buf.length >= 4) { closeSheet(); onDone(buf); } else toast("PIN must be at least 4 digits", "i-info"); };
+  paint();
+}
+function pinEntrySheet(scope, action) {
+  const label = scope === "general" ? "general budget" : "room budgets";
+  const hasPin = scope === "general" ? !!(S.settings.config||{}).pinBudget : !!(S.settings.config||{}).pinRooms;
+  const submit = async (pin, oldPin) => {
+    const r = await apiTry("/api/pin","POST",{scope, action, pin, oldPin});
+    if (r.status === 200 && r.body && r.body.ok) { toast(action === "clear" ? "PIN removed" : "PIN saved", "i-check"); if (S.view==="stats") loadStats(); }
+    else toast((r.body && r.body.error) || "Couldn't save PIN", "i-info");
+  };
+  if (action === "clear") {
+    if (hasPin) promptPin(scope, pin => submit("", pin));
+    else submit("", "");
+    return;
+  }
+  if (hasPin) {
+    promptPin(scope, oldPin => pinPad(pin => submit(pin, oldPin), `New ${label} PIN`, "Enter the new PIN"));
+  } else {
+    pinPad(pin => submit(pin, ""), `Set ${label} PIN`, "Protects budget changes and overrides");
+  }
+}
+function promptPin(scope, onPin) {
+  pinPad(pin => onPin(pin), "Enter PIN", scope === "general" ? "General budget PIN" : "Room budgets PIN");
+}
+function overrideRoomBudget(zone) {
+  const doOverride = async pin => {
+    const r = await apiTry("/api/roombudget/override","POST",{zone, pin, client: deviceName()});
+    if (r.status === 200 && r.body && r.body.ok) { toast(`${zName(zone)} budget overridden until midnight`, "i-check"); loadStats(); }
+    else if (r.status === 403) toast("Wrong PIN", "i-info");
+    else toast("Couldn't override", "i-info");
+  };
+  if ((S.settings.config||{}).pinRooms) promptPin("rooms", doOverride);
+  else doOverride("");
 }
 function renderCompareCard(c) {
   const cp = c.compare || {};
-  const row = (label, cur, prev, pct) => {
+  const row = (label, cur, prev, pct, curCost, prevCost) => {
     if (pct == null) return `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">${label}</div><div class="s">${prev>0?"not enough data":"no prior data"}</div></div></div>`;
     const up = pct > 0;
+    const costLine = curCost != null ? ` · $${curCost.toFixed(2)} vs $${prevCost.toFixed(2)}` : "";
     return `<div class="set-row" style="border:none;padding:8px 4px">
-      <div class="lbl"><div class="t">${label}</div><div class="s">${cur.toFixed(2)} kWh vs ${prev.toFixed(2)} kWh</div></div>
+      <div class="lbl"><div class="t">${label}</div><div class="s">${cur.toFixed(2)} kWh vs ${prev.toFixed(2)} kWh${costLine}</div></div>
       <div class="trend ${up?"up":"down"}" style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px;color:${up?"var(--danger)":"var(--ok)"}">${icon(up?"i-up":"i-down","width:16px;height:16px")}${up?"+":""}${pct}%</div>
     </div>`;
   };
   $("#compareCard").innerHTML = `
     <div class="chart-title" style="padding:0 0 6px">Historical comparison</div>
-    ${row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday)}
-    ${cp.weekAvailable ? row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek)
+    ${row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday, cp.todayCost, cp.yesterdayCost)}
+    ${cp.weekAvailable ? row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost)
       : `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">This week vs last week</div><div class="s">Available once a full week of history exists</div></div></div>`}`;
 }
 function chartCtx(cv, H) {
@@ -2421,21 +3301,27 @@ function chartEmpty(ctx, W, H) {
 }
 function renderCost(c) {
   const span = S.date ? S.date : (S.range <= 24 ? `${S.range}h` : `${S.range/24}d`);
+  const tou = c.tariff && c.tariff.mode === "tou";
+  const periodLbl = {peak:"Peak",shoulder:"Shoulder",offpeak:"Off-peak",flat:"Flat"}[c.period]||c.period;
+  const solar = c.solar || {};
   $("#costCard").innerHTML = `
     <div class="cost-top">
       <div>
         <div class="cost-big">$${c.cost.toFixed(2)} <small>est. last ${span}</small></div>
-        <div class="cost-meta">${c.kwh.toFixed(2)} kWh · $${c.rate.toFixed(2)}/kWh · estimated from logged runtime & load</div>
+        <div class="cost-meta">${c.kwh.toFixed(2)} kWh · ${tou?`now: ${periodLbl} $${c.rate.toFixed(2)}/kWh`:`$${c.rate.toFixed(2)}/kWh`}${c.supplyCost?` · +$${c.supplyCost.toFixed(2)} supply`:""} · estimated from logged runtime & load</div>
       </div>
       <div class="cost-live"><div class="w">${c.currentW} W</div><div class="l">drawing now</div></div>
     </div>
+    ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?`Solar ${solar.w} W now · ${solar.usedKwh.toFixed(2)} kWh used here · ${solar.coverage}% of energy covered`:"Solar enabled — waiting for inverter data"}</span></div>`:""}
     <select id="modelSel" title="System model for estimates">
       ${c.models.map(m=>`<option value="${m.id}" ${m.id===c.model?"selected":""}>${esc(m.label)}</option>`).join("")}
     </select>
     <div class="row" style="margin-top:8px">
+      ${tou?`<span style="font-size:12px;color:var(--text2);flex:1">Time-of-use tariff active</span>`:`
       <span style="font-size:12px;color:var(--text2);flex:none">$ per kWh</span>
       <input type="number" step="0.01" min="0.01" max="2" id="rateIn" value="${c.rate}" style="width:84px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
-      <button class="btn small" id="rateSave">Apply</button>
+      <button class="btn small" id="rateSave">Apply</button>`}
+      <button class="btn small" id="tariffBtn">${icon("i-bolt")}Tariff</button>
     </div>
     ${c.model==="custom"?`<div class="row" style="margin-top:8px">
       <input type="number" step="0.1" min="0.5" max="12" id="customKw" value="${c.customKw}" style="width:90px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
@@ -2446,17 +3332,167 @@ function renderCost(c) {
     await api("/api/settings","POST",{config:{model:e.target.value}}).catch(()=>{});
     loadStats();
   };
-  $("#rateSave").onclick = async () => {
+  const rs = $("#rateSave");
+  if (rs) rs.onclick = async () => {
     const r = Number($("#rateIn").value);
     if (!(r > 0)) { toast("Enter a valid $/kWh rate", "i-info"); return; }
     await api("/api/settings","POST",{config:{rate:r}}).catch(()=>{});
     toast(`Rate set to $${r.toFixed(2)}/kWh`, "i-check");
     loadStats();
   };
+  $("#tariffBtn").onclick = tariffSheet;
   const ks = $("#kwSave");
   if (ks) ks.onclick = async () => {
     await api("/api/settings","POST",{config:{customKw:Number($("#customKw").value)||3}}).catch(()=>{});
     loadStats();
+  };
+}
+/* ---- tariff editor: flat / time-of-use + AER plan lookup ---- */
+function tariffSheet() {
+  const cfg = S.settings.config || {};
+  const tou = JSON.parse(JSON.stringify(cfg.tou || {peak:0.45,shoulder:0.30,offpeak:0.18,supply:0,windows:[]}));
+  let mode = cfg.tariffMode || "flat";
+  const body = openSheet("Electricity tariff", `
+    <div class="op-toggle" style="margin-bottom:14px">
+      <button data-tm="flat" class="${mode==="flat"?"on":""}">Flat rate</button>
+      <button data-tm="tou" class="${mode==="tou"?"on":""}">Time-of-use</button>
+    </div>
+    <div id="tmFlat" style="display:${mode==="flat"?"block":"none"}">
+      <div class="field"><label>$ per kWh (all hours)</label>
+        <input type="number" id="tfRate" step="0.01" min="0.01" max="2" value="${cfg.rate||0.30}"></div>
+    </div>
+    <div id="tmTou" style="display:${mode==="tou"?"block":"none"}">
+      <div class="row" style="gap:8px;margin-bottom:12px">
+        <div class="field" style="flex:1;margin:0"><label>Peak $/kWh</label><input type="number" id="touPeak" step="0.01" min="0" max="2" value="${tou.peak}"></div>
+        <div class="field" style="flex:1;margin:0"><label>Shoulder $/kWh</label><input type="number" id="touShoulder" step="0.01" min="0" max="2" value="${tou.shoulder}"></div>
+        <div class="field" style="flex:1;margin:0"><label>Off-peak $/kWh</label><input type="number" id="touOffpeak" step="0.01" min="0" max="2" value="${tou.offpeak}"></div>
+      </div>
+      <div class="field"><label>Daily supply charge ($/day, shown in daily totals)</label>
+        <input type="number" id="touSupply" step="0.01" min="0" max="5" value="${tou.supply||0}"></div>
+      <div class="field"><label>Period windows (unlisted hours = shoulder)</label>
+        <div id="touWindows"></div>
+        <button class="btn small block" id="touAddWin">${icon("i-plus")}Add window</button>
+      </div>
+      <div style="border-top:1px solid var(--border);margin:14px 0;padding-top:14px">
+        <div class="field"><label>Fetch rates from your provider</label>
+          <div class="hint" style="margin-bottom:8px">AER Energy Made Easy public data — QLD, NSW, VIC, SA, TAS, ACT. Pick your plan to fill the rates above.</div>
+          <div class="row" style="gap:8px">
+            <input type="text" id="aerPost" inputmode="numeric" maxlength="4" placeholder="Postcode" value="${esc(cfg.postcode||"")}" style="width:96px;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--text)">
+            <select id="aerRetailer" style="flex:1"></select>
+            <button class="btn small primary" id="aerFetch">Fetch</button>
+          </div>
+        </div>
+        <div id="aerPlans"></div>
+      </div>
+    </div>
+    <button class="btn primary block" id="tfSave">${icon("i-check")}Save tariff</button>`);
+  body.querySelectorAll("[data-tm]").forEach(b => b.onclick = () => {
+    mode = b.dataset.tm;
+    body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x === b));
+    body.querySelector("#tmFlat").style.display = mode === "flat" ? "block" : "none";
+    body.querySelector("#tmTou").style.display = mode === "tou" ? "block" : "none";
+  });
+  function paintWindows() {
+    const wrap = body.querySelector("#touWindows");
+    wrap.innerHTML = tou.windows.map((w, wi) => `
+      <div class="tou-row" data-wi="${wi}">
+        <button data-rmwin style="width:26px;height:26px;color:var(--text3)">${icon("i-x")}</button>
+        <select data-wf="period">
+          <option value="peak" ${w.period==="peak"?"selected":""}>Peak</option>
+          <option value="shoulder" ${w.period==="shoulder"?"selected":""}>Shoulder</option>
+          <option value="offpeak" ${w.period==="offpeak"?"selected":""}>Off-peak</option>
+        </select>
+        <input type="time" data-wf="from" value="${w.from}">
+        <span style="font-size:11px;color:var(--text3)">to</span>
+        <input type="time" data-wf="to" value="${w.to}">
+        <div class="day-pills">${DAYS.map((d,di)=>`<button data-wday="${di}" class="${(w.days||[]).includes(di)?"on":""}" style="width:26px;height:26px;font-size:10px">${d[0]}</button>`).join("")}</div>
+      </div>`).join("");
+    wrap.querySelectorAll("[data-wi]").forEach(row => {
+      const wi = Number(row.dataset.wi), w = tou.windows[wi];
+      row.querySelector("[data-rmwin]").onclick = () => { tou.windows.splice(wi,1); paintWindows(); };
+      row.querySelectorAll("[data-wf]").forEach(el => el.onchange = () => { w[el.dataset.wf] = el.value; });
+      row.querySelectorAll("[data-wday]").forEach(d => d.onclick = () => {
+        const di = Number(d.dataset.wday);
+        w.days = w.days || [];
+        if (w.days.includes(di)) w.days = w.days.filter(x => x !== di); else w.days.push(di);
+        d.classList.toggle("on");
+      });
+    });
+  }
+  body.querySelector("#touAddWin").onclick = () => {
+    tou.windows.push({days:[0,1,2,3,4], from:"17:00", to:"21:00", period:"peak"});
+    paintWindows();
+  };
+  paintWindows();
+  api("/api/tariff/retailers").then(r => {
+    const sel = body.querySelector("#aerRetailer");
+    sel.innerHTML = r.retailers.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  }).catch(()=>{});
+  body.querySelector("#aerFetch").onclick = async () => {
+    const postcode = body.querySelector("#aerPost").value.trim();
+    const retailer = body.querySelector("#aerRetailer").value;
+    const out = body.querySelector("#aerPlans");
+    if (!/^\d{4}$/.test(postcode)) { toast("Enter a 4-digit postcode", "i-info"); return; }
+    out.innerHTML = `<div class="empty" style="padding:14px">Fetching plans…</div>`;
+    try {
+      const r = await api(`/api/tariff/plans?retailer=${encodeURIComponent(retailer)}&postcode=${postcode}`);
+      if (!r.ok || !r.plans.length) { out.innerHTML = `<div class="empty" style="padding:14px">${esc(r.error||"No eligible electricity plans found for that postcode.")}</div>`; return; }
+      api("/api/settings","POST",{config:{postcode}}).catch(()=>{});
+      out.innerHTML = (r.pricingAvailable ? "" : `<div class="hint" style="margin-bottom:8px">${r.eligible} plan(s) match your postcode, but this retailer isn't publishing pricing details right now — enter your rates manually above.</div>`) +
+      r.plans.map((p, pi) => {
+        const rates = p.rates || {};
+        const summary = !p.pricing ? "Pricing details unavailable"
+          : rates.flat != null ? `Flat ${(rates.flat*100).toFixed(1)}c/kWh`
+          : ["peak","shoulder","offpeak"].filter(k=>rates[k]!=null).map(k=>`${k[0].toUpperCase()} ${(rates[k]*100).toFixed(1)}c`).join(" · ");
+        return `<button class="set-row" data-plan="${pi}" ${p.pricing?"":"disabled"} style="width:100%;text-align:left;border-bottom:1px solid var(--border);${p.pricing?"":"opacity:.55"}">
+          <div class="lbl"><div class="t" style="font-size:13px">${esc(p.name)}</div><div class="s">${summary}${p.supply?` · supply $${p.supply.toFixed(2)}/day`:""}</div></div>
+          ${p.pricing?icon("i-chev-r","width:14px;height:14px;color:var(--text3)"):""}
+        </button>`;
+      }).join("");
+      out.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => {
+        const p = r.plans[Number(b.dataset.plan)];
+        if (!p.pricing) return;
+        const rates = p.rates || {};
+        if (rates.flat != null && !rates.peak) {
+          body.querySelector("#tfRate").value = rates.flat;
+          mode = "flat";
+          body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x.dataset.tm === "flat"));
+          body.querySelector("#tmFlat").style.display = "block";
+          body.querySelector("#tmTou").style.display = "none";
+        } else {
+          if (rates.peak != null) body.querySelector("#touPeak").value = rates.peak;
+          if (rates.shoulder != null) body.querySelector("#touShoulder").value = rates.shoulder;
+          if (rates.offpeak != null) body.querySelector("#touOffpeak").value = rates.offpeak;
+          if (p.supply) body.querySelector("#touSupply").value = p.supply;
+          if ((p.windows||[]).length) { tou.windows = p.windows; paintWindows(); }
+          tou.plan = {retailer:p.retailer, id:p.id, name:p.name};
+          mode = "tou";
+          body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x.dataset.tm === "tou"));
+          body.querySelector("#tmFlat").style.display = "none";
+          body.querySelector("#tmTou").style.display = "block";
+        }
+        toast(`Plan “${p.name}” loaded — review and save`, "i-check");
+      });
+    } catch(e) {
+      out.innerHTML = `<div class="empty" style="padding:14px">Couldn't reach Energy Made Easy. Check the tablet's internet connection.</div>`;
+    }
+  };
+  body.querySelector("#tfSave").onclick = async () => {
+    const patch = { tariffMode: mode };
+    if (mode === "flat") {
+      const r = Number(body.querySelector("#tfRate").value);
+      if (!(r > 0)) { toast("Enter a valid rate", "i-info"); return; }
+      patch.rate = r;
+    } else {
+      tou.peak = Number(body.querySelector("#touPeak").value) || 0;
+      tou.shoulder = Number(body.querySelector("#touShoulder").value) || 0;
+      tou.offpeak = Number(body.querySelector("#touOffpeak").value) || 0;
+      tou.supply = Number(body.querySelector("#touSupply").value) || 0;
+      patch.tou = tou;
+    }
+    await api("/api/settings","POST",{config:patch}).catch(()=>{});
+    toast(mode === "tou" ? "Time-of-use tariff saved" : "Flat rate saved", "i-check");
+    closeSheet(); loadStats();
   };
 }
 function chartSeries() {
@@ -2520,8 +3556,7 @@ function drawChart() {
   const ticks = 4;
   for (let i=0;i<=ticks;i++) {
     const t = t0 + (t1-t0)*i/ticks;
-    const d = new Date(t*1000);
-    const lbl = spanHours()<=24 ? d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) : d.toLocaleDateString([],{weekday:"short"})+" "+d.toLocaleTimeString([],{hour:"2-digit"});
+    const lbl = axisLabel(t, spanHours());
     ctx.fillStyle = textC;
     ctx.fillText(lbl, Math.min(W-padR-20, Math.max(padL+18, X(t))), H-8);
   }
@@ -2616,7 +3651,7 @@ function pollUpdateStatus() {
 }
 function renderSettings() {
   const ae = document.activeElement;
-  if (ae && ($("#settingsCard").contains(ae) || $("#sysCard").contains(ae) || $("#connCard").contains(ae))) return;
+  if (ae && ["#settingsCard","#sysCard","#connCard","#solarCard","#dataCard","#dashSettingsCard"].some(s => $(s) && $(s).contains(ae))) return;
   const cfg = S.settings.config || {}, ui = S.settings.ui || {};
   const theme = localThemePref();
   const sun = (S.state && S.state.sun) || {};
@@ -2631,6 +3666,19 @@ function renderSettings() {
       <div class="lbl"><div class="t">Home name</div><div class="s">Shown at the top of the app and on the connect screen</div>
         <div class="row" style="margin-top:8px"><input id="homeNameIn" type="text" maxlength="24" value="${esc(cfg.homeName||"MyHome")}" style="${inStyle};flex:1;min-width:0"><button class="btn small" id="homeNameSave">Save</button></div>
       </div>
+    </div>
+    <div class="set-row">${icon("i-phone","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">This device's name</div><div class="s">Shown in the activity feed — e.g. “Maya's phone”</div>
+        <div class="row" style="margin-top:8px"><input id="devNameIn" type="text" maxlength="30" value="${esc(deviceName())}" style="${inStyle};flex:1;min-width:0"><button class="btn small" id="devNameSave">Save</button></div>
+      </div>
+    </div>
+    <div class="set-row">${icon("i-edit","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Room names</div><div class="s">Rename rooms — synced to every device</div></div>
+      <button class="btn small" id="roomNamesBtn">Edit</button>
+    </div>
+    <div class="set-row">${icon("i-wand","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Scene order</div><div class="s">Choose the order scenes appear in</div></div>
+      <button class="btn small" id="sceneOrderBtn">Reorder</button>
     </div>
     <div class="set-row">${icon("i-chart","width:19px;height:19px;color:var(--accent)")}
       <div class="lbl"><div class="t">Show house average</div><div class="s">Display the average of all sensor rooms instead of the main room's temperature</div></div>
@@ -2703,10 +3751,24 @@ function renderSettings() {
     renderSettings();
   };
   $("#locAuto").onclick = () => { toast("Getting location…","i-sun"); maybeGeolocate(true); };
-  $("#shareApp").onclick = async () => {
-    try { if (navigator.share) await navigator.share({title:"BetterAir",url:location.origin});
-      else { await navigator.clipboard.writeText(location.origin); toast("Link copied","i-link"); } } catch(e){}
+  $("#shareApp").onclick = () => {
+    openSheet("Join BetterAir", qrBlock(location.origin, 200) +
+      `<div class="hint" style="text-align:center;margin-bottom:14px">Scan with a phone camera to open the app — no typing IP addresses.</div>
+      <button class="btn block" id="qrShare">${icon("i-share")}Share link</button>`, b => {
+        b.querySelector("#qrShare").onclick = async () => {
+          try { if (navigator.share) await navigator.share({title:"BetterAir",url:location.origin});
+            else { await navigator.clipboard.writeText(location.origin); toast("Link copied","i-link"); } } catch(e){}
+        };
+      });
   };
+  $("#devNameSave").onclick = () => {
+    const name = $("#devNameIn").value.trim() || defaultDeviceName();
+    try { localStorage.setItem("ba-device-name", name); } catch(e){}
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({type:"hello", name}));
+    toast("Device name saved", "i-check");
+  };
+  $("#roomNamesBtn").onclick = roomNamesSheet;
+  $("#sceneOrderBtn").onclick = sceneOrderSheet;
   $("#updSw").onclick = async () => {
     const on = !(S.settings.config.autoUpdate !== false);
     S.settings.config.autoUpdate = on;
@@ -2770,6 +3832,713 @@ function renderSettings() {
   if (rs) rs.onclick = async () => { await api("/api/discover","POST").catch(()=>{}); toast("Scanning the network…","i-refresh"); };
   const mi = $("#manualIpBtn");
   if (mi) mi.onclick = () => { showBoot("Enter the controller's IP address"); $("#bootManual").style.display = ""; $("#bootSpin").style.display = "none"; clearTimeout(bootTimer); };
+  renderSolarSettings();
+  renderDataSettings();
+  renderDashSettings();
+}
+/* ---- solar settings ---- */
+function renderSolarSettings() {
+  const sc = (S.settings.config || {}).solar || {};
+  const live = (S.state && S.state.solar) || {};
+  $("#solarCard").innerHTML = `
+    <div class="set-row">${icon("i-sun","width:19px;height:19px;color:var(--warn)")}
+      <div class="lbl"><div class="t">Solar offset</div><div class="s">Subtract live solar generation from estimated costs${sc.enabled?(live.ok?` · ${live.w} W now`:" · waiting for inverter"):""}</div></div>
+      <button class="switch ${sc.enabled?"on":""}" id="solarSw"></button>
+    </div>
+    <div id="solarFields" style="display:${sc.enabled?"block":"none"};padding:4px 0 12px">
+      <div class="field"><label>Inverter brand</label><select id="solarBrand"></select></div>
+      <div class="row" style="gap:8px;margin-bottom:12px">
+        <div class="field" style="flex:1;margin:0"><label>IP address</label>
+          <input type="text" id="solarIp" inputmode="decimal" value="${esc(sc.ip||"")}" placeholder="192.168.0.50" style="${"background:var(--input);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:15px;color:var(--text);width:100%"}"></div>
+        <button class="btn small" id="solarScan" style="flex:none;margin-top:20px">${icon("i-refresh")}Scan</button>
+      </div>
+      <div id="solarScanOut"></div>
+      <div id="solarCustom" style="display:${sc.brand==="custom"?"block":"none"}">
+        <div class="field"><label>WebSocket or HTTP URL</label>
+          <input type="text" id="solarWs" value="${esc(sc.wsUrl||"")}" placeholder="ws://192.168.0.50:8081/feed" style="background:var(--input);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--text);width:100%"></div>
+        <div class="field"><label>JSON path to watts (dot-separated)</label>
+          <input type="text" id="solarPath" value="${esc(sc.jsonPath||"")}" placeholder="Body.Data.Site.P_PV" style="background:var(--input);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--text);width:100%"></div>
+      </div>
+      <div class="row" style="gap:8px">
+        <button class="btn small primary" id="solarSave" style="flex:1">${icon("i-check")}Save</button>
+        <button class="btn small" id="solarTest" style="flex:1">${icon("i-bolt")}Test</button>
+      </div>
+      <div class="hint" id="solarTestOut" style="margin-top:8px"></div>
+    </div>`;
+  api("/api/solar/status").then(r => {
+    const sel = $("#solarBrand");
+    if (!sel) return;
+    sel.innerHTML = (r.brands||[]).map(b => `<option value="${b.id}" ${b.id===(sc.brand||"fronius")?"selected":""}>${esc(b.name)}</option>`).join("");
+    sel.onchange = () => { $("#solarCustom").style.display = sel.value === "custom" ? "block" : "none"; };
+  }).catch(()=>{});
+  $("#solarSw").onclick = async () => {
+    const on = !sc.enabled;
+    S.settings.config.solar = Object.assign({}, sc, { enabled: on });
+    await api("/api/settings","POST",{config:{solar:S.settings.config.solar}}).catch(()=>{});
+    renderSolarSettings();
+  };
+  const saveSolar = async () => {
+    const patch = {
+      enabled: true, brand: ($("#solarBrand")||{}).value || sc.brand || "fronius",
+      ip: $("#solarIp").value.trim(),
+      wsUrl: ($("#solarWs")||{}).value || "", jsonPath: ($("#solarPath")||{}).value || "",
+    };
+    S.settings.config.solar = Object.assign({}, sc, patch);
+    await api("/api/settings","POST",{config:{solar:S.settings.config.solar}}).catch(()=>{});
+    toast("Solar settings saved", "i-check");
+  };
+  $("#solarSave").onclick = saveSolar;
+  $("#solarTest").onclick = async () => {
+    await saveSolar();
+    const out = $("#solarTestOut");
+    out.textContent = "Testing…";
+    const r = await api("/api/solar/test","POST",{}).catch(()=>null);
+    out.textContent = r && r.ok ? `Reading ${r.w} W from the inverter ✓` : (r && r.error) || "No response";
+  };
+  $("#solarScan").onclick = async () => {
+    const out = $("#solarScanOut");
+    out.innerHTML = `<div class="hint" style="margin-bottom:8px">Scanning the local network for inverters…</div>`;
+    const r = await api("/api/solar/scan","POST",{}).catch(()=>null);
+    if (!r || !r.ok || !(r.found||[]).length) {
+      out.innerHTML = `<div class="hint" style="margin-bottom:8px">${esc((r && r.error) || "No verified inverters found. Enter the IP manually.")}</div>`;
+      return;
+    }
+    out.innerHTML = r.found.map((f, fi) => `
+      <button class="set-row" data-sfound="${fi}" style="width:100%;text-align:left">
+        <div class="lbl"><div class="t" style="font-size:13px">${esc(f.brand)} · ${esc(f.ip)}</div><div class="s">${esc(f.evidence)}</div></div>
+        ${icon("i-chev-r","width:14px;height:14px;color:var(--text3)")}
+      </button>`).join("");
+    out.querySelectorAll("[data-sfound]").forEach(b => b.onclick = () => {
+      const f = r.found[Number(b.dataset.sfound)];
+      $("#solarIp").value = f.ip;
+      const sel = $("#solarBrand");
+      const brandMap = { solarman:"deye", sunspec:"solaredge" };
+      const brand = brandMap[f.brand] || f.brand;
+      if (sel && [...sel.options].some(o => o.value === brand)) { sel.value = brand; sel.dispatchEvent(new Event("change")); }
+      toast(`Found ${f.brand} at ${f.ip}`, "i-sun");
+    });
+  };
+}
+/* ---- data & routines settings ---- */
+function renderDataSettings() {
+  const hasVacation = !!(S.autos || {}).vacation;
+  $("#dataCard").innerHTML = `
+    <div class="set-row">${icon("i-download","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Backup config</div><div class="s">Export everything (scenes, automations, settings, history) as one JSON file</div>
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button class="btn small" id="bkJson">${icon("i-download")}JSON</button>
+          <button class="btn small" id="bkPdf">${icon("i-download")}PDF report</button>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="bkLogs" style="width:auto;margin-right:4px">include temperature logs</label>
+        </div>
+      </div>
+    </div>
+    <div class="set-row">${icon("i-share","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Restore config</div><div class="s">Import a BetterAir JSON backup — makes moving hosts easy</div></div>
+      <button class="btn small" id="bkRestore">Import</button>
+      <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+    </div>
+    <div class="set-row">${icon("i-trash","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Recently deleted</div><div class="s">Restore deleted scenes & automations (kept 30 days)</div></div>
+      <button class="btn small" id="trashBtn">Open</button>
+    </div>
+    <div class="set-row">${icon("i-bolt","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Activity feed</div><div class="s">Who changed what, and when</div></div>
+      <button class="btn small" id="activityBtn">Open</button>
+    </div>
+    ${hasVacation?"":`
+    <div class="set-row">${icon("i-home","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Vacation Mode</div><div class="s">Reinstall the prebuilt automation: all rooms, fan mode, high, 30 minutes</div></div>
+      <button class="btn small" id="vacInstall">Install</button>
+    </div>`}`;
+  $("#bkJson").onclick = () => { window.open(`/api/backup?logs=${$("#bkLogs").checked?1:0}`, "_blank"); };
+  $("#bkPdf").onclick = () => { window.open("/api/backup.pdf", "_blank"); };
+  $("#bkRestore").onclick = () => $("#bkFile").click();
+  $("#bkFile").onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    let data;
+    try { data = JSON.parse(await f.text()); } catch(err) { toast("Not a valid JSON file", "i-info"); return; }
+    if (data.app !== "BetterAir") { toast("Not a BetterAir backup", "i-info"); return; }
+    popup("Restore backup?", `This replaces scenes, automations and settings with the backup from ${new Date((data.exportedAt||0)*1000).toLocaleString()}. Current data will be overwritten.`,
+      [{ label: "Restore", primary: true, onClick: async () => {
+          const r = await apiTry("/api/restore","POST",data);
+          if (r.status === 200) toast("Restored — reloading…", "i-check");
+          else toast((r.body && r.body.error) || "Restore failed", "i-info");
+        }},
+       { label: "Cancel" }], "i-refresh", "warn");
+    e.target.value = "";
+  };
+  $("#trashBtn").onclick = trashSheet;
+  $("#activityBtn").onclick = async () => {
+    const r = await api("/api/activity").catch(()=>({activity:[]}));
+    openSheet("Activity", (r.activity||[]).slice(-60).reverse().map(a => `
+      <div class="act-row">${icon("i-bolt")}
+        <div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
+        <span class="a-time">${new Date(a.t*1000).toLocaleString([],{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})}</span>
+      </div>`).join("") || `<div class="empty">No activity yet</div>`);
+  };
+  const vi = $("#vacInstall");
+  if (vi) vi.onclick = async () => {
+    const r = await api("/api/automations/vacation/install","POST",{}).catch(()=>null);
+    if (r && r.ok) { toast("Vacation Mode installed — find it in Routines", "i-bolt"); loadAutoLog(); }
+    else toast("Couldn't install (limit reached?)", "i-info");
+  };
+}
+async function trashSheet() {
+  const r = await api("/api/trash").catch(()=>({presets:{},automations:{}}));
+  const items = [
+    ...Object.values(r.presets||{}).map(x => ({ kind:"presets", item:x, label:x.name||"Scene", ic:"i-wand" })),
+    ...Object.values(r.automations||{}).map(x => ({ kind:"automations", item:x, label:x.name||"Automation", ic:"i-bolt" })),
+  ].sort((a,b) => (b.item.deletedAt||0) - (a.item.deletedAt||0));
+  const body = openSheet("Recently deleted", items.length ? items.map((x, xi) => {
+    const days = Math.max(0, 30 - Math.floor((Date.now()/1000 - (x.item.deletedAt||0)) / 86400));
+    return `<div class="set-row">
+      ${icon(x.ic,"width:16px;height:16px;color:var(--text3)")}
+      <div class="lbl"><div class="t" style="font-size:13.5px">${esc(x.label)}</div><div class="s">${x.kind==="presets"?"Scene":"Automation"} · ${days} days left</div></div>
+      <button class="btn small" data-restore="${xi}">Restore</button>
+      <button class="btn small danger" data-purge="${xi}">${icon("i-trash")}</button>
+    </div>`;
+  }).join("") : `<div class="empty">Nothing deleted in the last 30 days</div>`);
+  body.querySelectorAll("[data-restore]").forEach(b => b.onclick = async () => {
+    const x = items[Number(b.dataset.restore)];
+    const res = await apiTry("/api/trash/restore","POST",{kind:x.kind, id:x.item.id});
+    if (res.status === 200) { toast(`“${x.label}” restored`, "i-check"); closeSheet(); loadAutoLog(); }
+    else toast((res.body && (res.body.message || res.body.error)) || "Couldn't restore", "i-info");
+  });
+  body.querySelectorAll("[data-purge]").forEach(b => b.onclick = async () => {
+    const x = items[Number(b.dataset.purge)];
+    await api(`/api/trash/${x.kind}/${x.item.id}`,"DELETE").catch(()=>{});
+    trashSheet();
+  });
+}
+/* ---- room names / scene order / room order ---- */
+function roomNamesSheet() {
+  const body = openSheet("Room names", zoneIds().map(id => `
+    <div class="field"><label>${esc((zones()[id]||{}).name || id)}</label>
+      <div class="row" style="gap:8px">
+        <input type="text" data-rn="${id}" maxlength="30" value="${esc(zName(id))}" style="flex:1;min-width:0;background:var(--input);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:15px;color:var(--text)">
+        <button class="btn small" data-rnsave="${id}">Save</button>
+      </div></div>`).join("") +
+    `<div class="hint">Names are stored on the tablet and synced to every device. The controller's own names are updated too where supported.</div>`);
+  body.querySelectorAll("[data-rnsave]").forEach(b => b.onclick = async () => {
+    const id = b.dataset.rnsave;
+    const name = body.querySelector(`[data-rn="${id}"]`).value.trim();
+    if (!name) return;
+    S.settings.ui.zones = S.settings.ui.zones || {};
+    S.settings.ui.zones[id] = Object.assign({}, S.settings.ui.zones[id], { name });
+    await api("/api/settings","POST",{ui:{zones:{[id]:{name}}}}).catch(()=>{});
+    set({ [AC]: { zones: { [id]: { name } } } }, true);   // native MyPlace rename where supported
+    toast("Room renamed", "i-check");
+    renderAll();
+  });
+}
+function orderSheet(title, ids, labelFn, key, applyFn) {
+  let order = ((S.settings.ui||{})[key] || []).filter(id => ids.includes(id));
+  ids.forEach(id => { if (!order.includes(id)) order.push(id); });
+  const body = openSheet(title, `<div id="ordList"></div>`);
+  const paint = () => {
+    body.querySelector("#ordList").innerHTML = order.map((id, oi) => `
+      <div class="order-row">
+        <span class="nm">${esc(labelFn(id))}</span>
+        <button data-om="${oi}" data-d="-1" ${oi===0?"disabled":""}>${icon("i-up")}</button>
+        <button data-om="${oi}" data-d="1" ${oi===order.length-1?"disabled":""}>${icon("i-down")}</button>
+      </div>`).join("");
+    body.querySelectorAll("[data-om]").forEach(b => b.onclick = async () => {
+      const oi = Number(b.dataset.om), d = Number(b.dataset.d), ni = oi + d;
+      if (ni < 0 || ni >= order.length) return;
+      [order[oi], order[ni]] = [order[ni], order[oi]];
+      if (applyFn) await applyFn(order);
+      else {
+        S.settings.ui[key] = order;
+        await api("/api/settings","POST",{ui:{[key]:order}}).catch(()=>{});
+      }
+      paint(); renderAll(); if (dashOn()) renderDashRooms();
+    });
+  };
+  paint();
+}
+function sceneOrderSheet() {
+  orderSheet("Scene order", allScenes().map(p => p.id), id => {
+    const p = allScenes().find(x => x.id === id);
+    return p ? `${p.emoji||"✨"} ${p.name}` : id;
+  }, "sceneOrder");
+}
+function roomOrderSheet() {
+  orderSheet("Room order (tablet)", zoneIds(), zName, "roomOrder");
+}
+
+/* ============================= TABLET DASHBOARD ============================= */
+function isTablet() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return false;
+  if (/iPad|Tablet/.test(ua) || (/Android/.test(ua) && !/Mobile/.test(ua))) return true;
+  // no UA hints (desktop browsers): judge by the smallest available dimension
+  return Math.min(screen.width, screen.height, innerWidth, innerHeight) >= 600;
+}
+function dashOn() {
+  if (!isTablet()) return false;
+  try { const v = localStorage.getItem("ba-dash"); return v === null ? true : v === "1"; } catch(e) { return true; }
+}
+function dashPrefs() {
+  const t = (S.settings.ui || {}).tablet || {};
+  return {
+    widgets: t.widgets || ["cost","compare","temperature","roomcost","analytics","roomcostboxes","coolrate","activity"],
+    rotateSec: Math.max(10, Number(t.rotateSec) || 30),
+    tfRotate: t.tfRotate !== false,
+  };
+}
+const WIDGET_DEFS = {
+  cost: "Cost", compare: "Comparison", temperature: "Temperature", roomcost: "Cost per room",
+  analytics: "Room analytics", roomcostboxes: "Room cost", coolrate: "Cool-down rates",
+  activity: "Activity", review: "Monthly review",
+};
+const DASH = { widget: 0, tf: 0, nextTf: 0, nextWidget: 0, pausedUntil: 0, prog: 0, sig: "", tick: null, scrolling: false };
+function setDash(on) {
+  try { localStorage.setItem("ba-dash", on ? "1" : "0"); } catch(e){}
+  S.dashSuspended = false;
+  applyDashMode();
+}
+function suspendDash() {
+  if (!dashOn() || S.dashSuspended) return;
+  S.dashSuspended = true;
+  document.body.classList.remove("dash");
+  $("#main").insertBefore($("#view-home"), $("#view-zones"));
+}
+function applyDashMode() {
+  const on = dashOn() && !S.dashSuspended;
+  document.body.classList.toggle("dash", on);
+  const home = $("#view-home");
+  if (on) {
+    $("#dashLeft").appendChild(home);
+    home.classList.add("active");
+    applyTheme("light");   // dashboard is light-only
+    $("#themeBtn").innerHTML = icon("i-grid");
+    $("#themeBtn").title = "Switch to normal mode";
+    DASH.sig = "";
+    renderDashRooms(); renderDashScenes(); buildDashCarousel();
+    loadStats();
+    startDashTick();
+  } else {
+    if (home.parentElement !== $("#main")) $("#main").insertBefore(home, $("#view-zones"));
+    $("#themeBtn").innerHTML = icon(document.documentElement.dataset.theme === "light" ? "i-sun" : "i-moon");
+    $("#themeBtn").title = "Toggle theme";
+    stopDashTick();
+    if (!S.dashSuspended) applyTheme(resolveTheme());
+  }
+  requestAnimationFrame(() => { sizeAirflow(); if (S.state) renderHome(); });
+}
+function orderedZoneIds() {
+  const ids = zoneIds();
+  const order = ((S.settings.ui || {}).roomOrder) || [];
+  if (!order.length) return ids;
+  return [...order.filter(id => ids.includes(id)), ...ids.filter(id => !order.includes(id))];
+}
+function renderDashRooms() {
+  if (!dashOn() || S.dashSuspended) return;
+  const ids = orderedZoneIds();
+  const pager = $("#dashRoomPager");
+  const sig = ids.join(",");
+  const z = zones(), i = info();
+  if (sig !== DASH.sig) {
+    DASH.sig = sig;
+    const pages = [];
+    for (let p = 0; p < Math.max(1, Math.ceil(ids.length / 4)); p++) {
+      const group = ids.slice(p * 4, p * 4 + 4);
+      pages.push(`<div class="dash-page">${group.map(id => {
+        const zz = z[id] || {};
+        const hasSensor = zz.type !== 0;
+        const col = zColor(id);
+        const ctl = hasSensor ? `
+          <div class="stepper" data-dstep="${id}">
+            <button data-d="-1">${icon("i-minus")}</button><span class="val">${Math.round(Number(zz.setTemp)||24)}°</span><button data-d="1">${icon("i-plus")}</button>
+          </div>` : `
+          <div class="airflow">${icon("i-vent")}
+            <input type="range" min="0" max="100" step="5" value="${zz.value||0}" data-ddamper="${id}" style="--fill:${zz.value||0}%;--accent:${col}">
+            <span data-ddval="${id}">${zz.value||0}%</span>
+          </div>`;
+        return `<div class="droom" data-drow="${id}" style="--zaccent:${col}">
+          <div class="d-name"><span class="m-badge" data-dmain style="display:none">M</span><span class="nm-t">${esc(zName(id))}</span><span class="d-timer" data-dtimer="${id}"></span></div>
+          <div class="d-temp" data-dtemp="${id}">—</div>
+          <div class="d-ctl">${ctl}</div>
+        </div>`;
+      }).join("")}</div>`);
+    }
+    pager.innerHTML = pages.join("");
+    $("#dashRoomDots").innerHTML = pages.map((_, pi) => `<i data-dpage="${pi}"></i>`).join("");
+    pager.querySelectorAll("[data-drow]").forEach(card => {
+      const id = card.dataset.drow;
+      card.addEventListener("click", ev => {
+        if (ev.target.closest("[data-dstep],[data-ddamper]")) return;
+        set({ [AC]: { zones: { [id]: { state: zones()[id].state === "open" ? "close" : "open" } } } });
+      });
+    });
+    pager.querySelectorAll("[data-dstep]").forEach(st => {
+      const id = st.dataset.dstep;
+      st.querySelectorAll("button").forEach(b => b.onclick = ev => {
+        ev.stopPropagation();
+        const isMain = zones()[id].number === info().myZone && zones()[id].type !== 0;
+        const v = Math.max(16, Math.min(32, Math.round(Number(zones()[id].setTemp)||24) + Number(b.dataset.d)));
+        if (isMain) setMainTemp(v); else set({ [AC]: { zones: { [id]: { setTemp: v } } } });
+        st.querySelector(".val").textContent = v + "°";
+      });
+    });
+    pager.querySelectorAll("[data-ddamper]").forEach(sl => {
+      const id = sl.dataset.ddamper;
+      sl.addEventListener("pointerdown", ev => { S.interacting = true; ev.stopPropagation(); });
+      sl.addEventListener("click", ev => ev.stopPropagation());
+      sl.addEventListener("input", () => {
+        sl.style.setProperty("--fill", sl.value + "%");
+        const lbl = pager.querySelector(`[data-ddval="${id}"]`); if (lbl) lbl.textContent = sl.value + "%";
+      });
+      sl.addEventListener("change", () => {
+        S.interacting = false;
+        set({ [AC]: { zones: { [id]: { value: Number(sl.value) } } } });
+      });
+    });
+    if (!DASH.pagerBound) {
+      DASH.pagerBound = true;
+      pager.addEventListener("scroll", () => {
+        const pi = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth + 12));
+        $$("#dashRoomDots i").forEach((d, di) => d.classList.toggle("on", di === pi));
+      }, { passive: true });
+    }
+    $$("#dashRoomDots i").forEach(d => d.onclick = () => {
+      pager.scrollTo({ left: Number(d.dataset.dpage) * (pager.clientWidth + 12), behavior: "smooth" });
+    });
+    $$("#dashRoomDots i")[0] && $$("#dashRoomDots i")[0].classList.add("on");
+  }
+  // live value pass (no rebuild — keeps scroll position stable)
+  const timers = (S.state && S.state.roomTimers) || {};
+  ids.forEach(id => {
+    const zz = z[id]; if (!zz) return;
+    const card = pager.querySelector(`[data-drow="${id}"]`); if (!card) return;
+    const isMain = zz.type !== 0 && zz.number === i.myZone;
+    card.classList.toggle("closed", zz.state !== "open");
+    card.classList.toggle("main", isMain);
+    card.querySelector("[data-dmain]").style.display = isMain ? "" : "none";
+    const m = zz.type !== 0 && zz.measuredTemp > 0 ? Number(zz.measuredTemp).toFixed(1) + "°" : "—";
+    card.querySelector(`[data-dtemp="${id}"]`).innerHTML = `${m}<small> ${zz.type !== 0 ? "→ " + Math.round(Number(zz.setTemp)||24) + "°" : "airflow"}</small>`;
+    const tm = timers[id];
+    card.querySelector(`[data-dtimer="${id}"]`).textContent = tm && tm.remaining > 0 ? "⏱ " + fmtDur(Math.ceil(tm.remaining / 60)) : "";
+    const val = card.querySelector(`[data-dstep="${id}"] .val`);
+    if (val) val.textContent = Math.round(Number(zz.setTemp)||24) + "°";
+    if (!S.interacting) {
+      const sl = card.querySelector(`[data-ddamper="${id}"]`);
+      if (sl && Number(sl.value) !== (zz.value||0)) {
+        sl.value = zz.value||0; sl.style.setProperty("--fill", (zz.value||0) + "%");
+        const lbl = card.querySelector(`[data-ddval="${id}"]`); if (lbl) lbl.textContent = (zz.value||0) + "%";
+      }
+    }
+  });
+}
+function renderDashScenes() {
+  const el = $("#dashScenes");
+  if (!el) return;
+  const pinned = allScenes().filter(p => p.pinTablet);
+  const iconOnly = pinned.length > 4;
+  const shown = pinned.slice(0, iconOnly ? 8 : 4);
+  el.innerHTML = shown.map(p =>
+    `<button class="qb ${iconOnly?"icon-only":""}" data-dpin="${p.id}" title="${esc(p.name)}"><span class="e">${esc(p.emoji||"✨")}</span>${iconOnly?"":`<span class="qb-nm">${esc(p.name)}</span>`}</button>`).join("");
+  el.querySelectorAll("[data-dpin]").forEach(b => b.onclick = () => {
+    const p = allScenes().find(x => x.id === b.dataset.dpin); if (p) runScene(p);
+  });
+}
+/* ---- insight widgets ---- */
+function dashWidgets() {
+  const prefs = dashPrefs();
+  const list = prefs.widgets.filter(k => WIDGET_DEFS[k]);
+  if (S.report && !list.includes("review")) list.unshift("review");
+  return list.length ? list : ["cost"];
+}
+function widgetHTML(key) {
+  const c = S.cost || {};
+  if (key === "cost") {
+    const solar = c.solar || {};
+    return `<div class="chart-title">Cost · ${S.date ? esc(S.date) : (S.range <= 24 ? S.range + "h" : S.range / 24 + "d")}</div>
+      <div class="dash-cost-big">$${(c.cost||0).toFixed(2)} <small>estimated</small></div>
+      <div class="dash-live"><span><b>${c.currentW||0} W</b> drawing now</span><span><b>${(c.kwh||0).toFixed(2)}</b> kWh</span><span>${c.tariff&&c.tariff.mode==="tou"?`<b>${({peak:"Peak",shoulder:"Shoulder",offpeak:"Off-peak"}[c.period])||""}</b> $${(c.rate||0).toFixed(2)}/kWh`:`$${(c.rate||0).toFixed(2)}/kWh`}</span></div>
+      ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?`Solar ${solar.w} W · ${solar.usedKwh.toFixed(2)} kWh used here · ${solar.coverage}% covered`:"Solar enabled — waiting for inverter"}</span></div>`:""}
+      <canvas id="dwCostSpark" style="margin-top:10px"></canvas>`;
+  }
+  if (key === "compare") {
+    const cp = c.compare || {};
+    const row = (label, kwh, prevKwh, pct, cost, prevCost) => {
+      if (pct == null) return `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">${label}</div><div class="s">not enough data yet</div></div></div>`;
+      const up = pct > 0;
+      return `<div class="set-row" style="border:none;padding:8px 4px">
+        <div class="lbl"><div class="t">${label}</div><div class="s">${kwh.toFixed(2)} vs ${prevKwh.toFixed(2)} kWh · $${(cost||0).toFixed(2)} vs $${(prevCost||0).toFixed(2)}</div></div>
+        <div style="font-size:15px;font-weight:700;color:${up?"var(--danger)":"var(--ok)"}">${up?"+":""}${pct}%</div></div>`;
+    };
+    return `<div class="chart-title">Historical comparison</div>
+      ${row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday, cp.todayCost, cp.yesterdayCost)}
+      ${cp.weekAvailable?row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost):`<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">This week vs last week</div><div class="s">needs a full week of history</div></div></div>`}`;
+  }
+  if (key === "temperature") return `<div class="chart-title">Temperature</div><canvas id="dwTemp"></canvas><div class="legend" id="dwTempLegend"></div>`;
+  if (key === "roomcost") return `<div class="chart-title">Cost per room</div><canvas id="dwRoomCost"></canvas><div class="legend" id="dwRoomCostLegend"></div>`;
+  if (key === "analytics") {
+    const an = S.analytics;
+    if (!an || !an.zones) return `<div class="chart-title">Room analytics</div><div class="empty">No data yet</div>`;
+    return `<div class="chart-title">Room analytics</div><div class="analytics-grid">${zoneIds().filter(id=>an.zones[id]).map(id => {
+      const z = an.zones[id], tr = z.trendPerHour;
+      const cls = tr==null?"flat":tr>0.15?"up":tr<-0.15?"down":"flat";
+      return `<div class="card an-card" style="border-left:3px solid ${zColor(id)}"><div class="zn">${esc(zName(id))}</div>
+        <div class="cur">${Number(z.current).toFixed(1)}°</div><div class="rng">avg ${z.avg}° · ${z.min}–${z.max}°</div>
+        <div class="trend ${cls}">${tr==null?"steady":`${tr>0?"+":""}${tr}°/h`}</div></div>`;
+    }).join("")}</div>`;
+  }
+  if (key === "roomcostboxes") {
+    const rooms = c.rooms || {};
+    const ids = roomCostIds();
+    const total = ids.reduce((a, id) => a + rooms[id].kwh, 0);
+    return `<div class="chart-title">Room cost</div><div class="analytics-grid">${ids.map(id => {
+      const r = rooms[id];
+      return `<div class="card an-card" style="border-left:3px solid ${zColor(id)}"><div class="zn">${esc(zName(id))}</div>
+        <div class="cur">$${r.cost.toFixed(2)}</div><div class="rng">${r.kwh.toFixed(2)} kWh · ${total>0?Math.round(r.kwh/total*100):0}%</div></div>`;
+    }).join("") || `<div class="empty">No data yet</div>`}</div>`;
+  }
+  if (key === "coolrate") {
+    const r = S.coolrates;
+    if (!r || !Object.keys(r.zones||{}).length) return `<div class="chart-title">Cool-down rates</div><div class="empty">Logged cooling sessions will appear here</div>`;
+    const head = r.fastest && r.slowest && r.fastest !== r.slowest ? `<b>${esc(zName(r.fastest))}</b> cools fastest · <b>${esc(zName(r.slowest))}</b> slowest` : "";
+    return `<div class="chart-title">Cool-down rates</div>${head?`<div class="cool-head">${head}</div>`:""}
+      <div class="analytics-grid">${zoneIds().filter(id=>(r.zones[id]||{}).cool).map(id => {
+        const cc = r.zones[id].cool;
+        return `<div class="card an-card" style="border-left:3px solid ${zColor(id)}"><div class="zn">${esc(zName(id))}</div>
+          <div class="cur">${cc.rate.toFixed(2)}°<small style="font-size:12px;color:var(--text3)">/min</small></div>
+          <div class="rng">${cc.minutes} min · ${cc.sessions} sessions</div></div>`;
+      }).join("")}</div>`;
+  }
+  if (key === "activity") {
+    return `<div class="chart-title">Activity</div>` + ((S.activity||[]).slice(-10).reverse().map(a => `
+      <div class="act-row">${icon("i-bolt")}<div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
+      <span class="a-time">${new Date(a.t*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span></div>`).join("") || `<div class="empty">No activity yet</div>`);
+  }
+  if (key === "review") {
+    if (!S.report) return "";
+    const r = S.report;
+    return `<div class="chart-title">Monthly review</div>
+      <div class="rep-hero" style="padding:4px 0 10px"><div class="mo">${esc(r.label)}</div>
+      <div class="big" style="font-size:34px">$${r.cost.toFixed(2)}</div>
+      <div class="sub">${r.kwh} kWh${r.busiest?` · busiest: ${esc(r.busiest.name)}`:""}</div></div>
+      <button class="btn primary block" id="dwRepOpen">Open report card</button>`;
+  }
+  return "";
+}
+function drawDashCharts() {
+  const sp = $("#dwCostSpark");
+  if (sp) {
+    const s = (S.cost && S.cost.series) || [];
+    if (s.length) {
+      const max = Math.max(...s.map(b => b.cost), 0.01) * 1.2;
+      const css = getComputedStyle(document.body);
+      lineChart(sp, 110, [{ color: css.getPropertyValue("--accent").trim(), pts: s.map(b => [b.t, b.cost]), width: 2 }],
+        0, max, [{v:0,label:"$0"},{v:max,label:"$"+max.toFixed(2)}], s[0].t, s[s.length-1].t || s[0].t+1);
+    } else { const { ctx, W } = chartCtx(sp, 110); chartEmpty(ctx, W, 110); }
+  }
+  const cv = $("#dwTemp");
+  if (cv) {
+    const series = chartSeries();
+    const ids = Object.keys(series).filter(id => !S.legendOff[id]);
+    const all = ids.flatMap(id => series[id].map(p => p.v));
+    if (all.length) {
+      let min = Math.floor(Math.min(...all)-.5), max = Math.ceil(Math.max(...all)+.5);
+      if (max-min < 2) { max += 1; min -= 1; }
+      const ticks = []; for (let i=0;i<=4;i++) ticks.push({v:min+(max-min)*i/4, label:(min+(max-min)*i/4).toFixed(0)+"°"});
+      const t0 = S.history[0].t, t1 = S.history[S.history.length-1].t || t0+1;
+      lineChart(cv, 190, ids.map(id => ({ color: zColor(id), pts: series[id].map(p=>[p.t,p.v]) })), min, max, ticks, t0, t1);
+    } else { const { ctx, W } = chartCtx(cv, 190); chartEmpty(ctx, W, 190); }
+    const lg = $("#dwTempLegend");
+    if (lg) lg.innerHTML = zoneIds().filter(id=>series[id]).map(id =>
+      `<span class="chip" style="pointer-events:none"><span class="swatch" style="background:${zColor(id)}"></span>${esc(zName(id))}</span>`).join("");
+  }
+  const rc = $("#dwRoomCost");
+  if (rc) {
+    const rooms = (S.cost && S.cost.rooms) || {};
+    const ids = roomCostIds().filter(id => !S.roomCostOff[id]);
+    const series = ids.map(id => ({ color: zColor(id), pts: (rooms[id].series||[]).map(b=>[b.t,b.cost]) })).filter(s=>s.pts.length);
+    const all = series.flatMap(s=>s.pts.map(p=>p[1]));
+    if (all.length) {
+      const yMax = Math.max(...all, 0.01) * 1.2;
+      const t0 = series[0].pts[0][0], t1 = series[0].pts[series[0].pts.length-1][0] || t0+1;
+      lineChart(rc, 190, series, 0, yMax, [{v:0,label:"$0"},{v:yMax/2,label:"$"+(yMax/2).toFixed(2)},{v:yMax,label:"$"+yMax.toFixed(2)}], t0, t1);
+    } else { const { ctx, W } = chartCtx(rc, 190); chartEmpty(ctx, W, 190); }
+    const lg = $("#dwRoomCostLegend");
+    if (lg) lg.innerHTML = roomCostIds().map(id =>
+      `<span class="chip" style="pointer-events:none"><span class="swatch" style="background:${zColor(id)}"></span>${esc(zName(id))}</span>`).join("");
+  }
+}
+function buildDashCarousel() {
+  const car = $("#dashCarousel");
+  const widgets = dashWidgets();
+  DASH.widget = Math.min(DASH.widget, widgets.length - 1);
+  car.innerHTML = widgets.map(k => `<div class="dash-widget" data-widget="${k}">${widgetHTML(k)}</div>`).join("");
+  const rep = car.querySelector("#dwRepOpen");
+  if (rep) rep.onclick = openReport;
+  paintDashTf();
+  drawDashCharts();
+  car.scrollTo({ left: DASH.widget * (car.clientWidth + 12) });
+  if (!DASH.bound) {
+    DASH.bound = true;
+    car.addEventListener("scroll", () => {
+      const wi = Math.round(car.scrollLeft / Math.max(1, car.clientWidth + 12));
+      if (wi !== DASH.widget) { DASH.widget = wi; dashManualPause(); }
+    }, { passive: true });
+    // any touch/wheel on the carousel pauses auto-rotation
+    ["pointerdown","wheel"].forEach(ev => car.addEventListener(ev, dashManualPause, { passive: true }));
+  }
+  const nowS = Date.now()/1000;
+  const prefs = dashPrefs();
+  DASH.nextWidget = nowS + prefs.rotateSec;
+  DASH.nextTf = nowS + prefs.rotateSec / Math.max(1, activeRanges().length);
+}
+function paintDashTf() {
+  const ranges = activeRanges();
+  DASH.tf = Math.min(DASH.tf, ranges.length - 1);
+  $("#dashTfRow").innerHTML = ranges.map(([h,l], i) =>
+    `<button class="chip ${i===DASH.tf?"on":""}" data-dtf="${i}">${l}</button>`).join("");
+  $$("#dashTfRow [data-dtf]").forEach(b => b.onclick = () => {
+    DASH.tf = Number(b.dataset.dtf);
+    dashManualPause();
+    applyDashTf();
+  });
+}
+function applyDashTf() {
+  const ranges = activeRanges();
+  const [h] = ranges[DASH.tf] || ranges[0];
+  S.range = h; S.date = null;
+  paintDashTf();
+  loadStats().then(() => { refreshDashWidgets(); });
+}
+function refreshDashWidgets() {
+  const car = $("#dashCarousel");
+  if (!car) return;
+  const widgets = dashWidgets();
+  // rebuild only if the widget list changed (e.g. report became available)
+  const cur = [...car.querySelectorAll("[data-widget]")].map(el => el.dataset.widget);
+  if (cur.join(",") !== widgets.join(",")) { buildDashCarousel(); return; }
+  widgets.forEach(k => {
+    const el = car.querySelector(`[data-widget="${k}"]`);
+    if (el) { el.innerHTML = widgetHTML(k); const b = el.querySelector("#dwRepOpen"); if (b) b.onclick = openReport; }
+  });
+  drawDashCharts();
+}
+function renderDashWidgetIf(key) {
+  if (!dashOn() || S.dashSuspended) return;
+  const car = $("#dashCarousel");
+  if (!car) return;
+  if (key === "review") { refreshDashWidgets(); return; }
+  const el = car.querySelector(`[data-widget="${key}"]`);
+  if (el) { el.innerHTML = widgetHTML(key); drawDashCharts(); }
+}
+function dashManualPause() {
+  const nowS = Date.now()/1000;
+  const prefs = dashPrefs();
+  DASH.pausedUntil = nowS + 30;
+  DASH.nextWidget = DASH.pausedUntil + prefs.rotateSec;
+  DASH.nextTf = DASH.pausedUntil + prefs.rotateSec / Math.max(1, activeRanges().length);
+}
+function startDashTick() {
+  stopDashTick();
+  DASH.tick = setInterval(() => {
+    if (!dashOn() || S.dashSuspended || document.hidden) return;
+    const nowS = Date.now()/1000;
+    const prefs = dashPrefs();
+    const nTf = Math.max(1, activeRanges().length);
+    const tfInt = prefs.tfRotate ? prefs.rotateSec / nTf : Infinity;
+    const car = $("#dashCarousel");
+    if (nowS >= DASH.nextWidget) {
+      const widgets = dashWidgets();
+      DASH.widget = (DASH.widget + 1) % widgets.length;
+      DASH.tf = 0;
+      car.scrollTo({ left: DASH.widget * (car.clientWidth + 12), behavior: "smooth" });
+      DASH.nextWidget = nowS + prefs.rotateSec;
+      DASH.nextTf = nowS + tfInt;
+      applyDashTf();
+    } else if (prefs.tfRotate && nowS >= DASH.nextTf) {
+      DASH.tf = (DASH.tf + 1) % nTf;
+      DASH.nextTf = nowS + tfInt;
+      applyDashTf();
+    }
+    // progress bar: time remaining until the next widget switch
+    const frac = Math.max(0, Math.min(1, 1 - (DASH.nextWidget - nowS) / prefs.rotateSec));
+    const bar = $("#dashProg");
+    if (bar) bar.style.width = (nowS < DASH.pausedUntil ? 0 : frac * 100) + "%";
+  }, 250);
+}
+function stopDashTick() { if (DASH.tick) { clearInterval(DASH.tick); DASH.tick = null; } }
+/* ---- tablet settings ---- */
+function renderDashSettings() {
+  const wrap = $("#dashSettingsWrap");
+  if (!wrap) return;
+  if (!isTablet()) { wrap.style.display = "none"; return; }
+  wrap.style.display = "";
+  const prefs = dashPrefs();
+  const ui = S.settings.ui || {};
+  $("#dashSettingsCard").innerHTML = `
+    <div class="set-row">${icon("i-grid","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Dashboard mode</div><div class="s">Dedicated wall-tablet layout (home left, rooms/scenes/insights right)</div></div>
+      <button class="switch ${dashOn()?"on":""}" id="dashSw"></button>
+    </div>
+    <div class="set-row">${icon("i-chart","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Insight widgets</div><div class="s">Shown one per page, rotating</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+          ${Object.entries(WIDGET_DEFS).filter(([k])=>k!=="review").map(([k,l])=>`<button class="chip ${prefs.widgets.includes(k)?"on":""}" data-dw="${k}">${l}</button>`).join("")}
+        </div>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="dwOrder">Reorder widgets</button></div>
+      </div>
+    </div>
+    <div class="set-row">${icon("i-timer","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Rotate insights every</div><div class="s">Timeframes split this interval evenly (e.g. 30s ÷ 4 = 7.5s each)</div>
+        <div class="row" style="margin-top:8px"><input type="number" id="dashRotate" step="5" min="10" max="120" value="${prefs.rotateSec}"><span style="font-size:12px;color:var(--text2)">seconds</span></div>
+      </div>
+    </div>
+    <div class="set-row">${icon("i-refresh","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Rotate timeframes</div><div class="s">Cycle 24h / 7d / 30d${ui.hide6m?"":" / 6mo"} within each insight</div></div>
+      <button class="switch ${prefs.tfRotate?"on":""}" id="dashTfSw"></button>
+    </div>
+    <div class="set-row">${icon("i-cal","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Hide 6-month range</div><div class="s">Removes 6mo from tablet and normal Insights</div></div>
+      <button class="switch ${ui.hide6m?"on":""}" id="hide6mSw"></button>
+    </div>
+    <div class="set-row">${icon("i-grid","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Room order</div><div class="s">Order of rooms on the dashboard pages</div></div>
+      <button class="btn small" id="roomOrderBtn">Reorder</button>
+    </div>`;
+  $("#dashSw").onclick = () => setDash(!dashOn());
+  $$("#dashSettingsCard [data-dw]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.dw;
+    let list = dashPrefs().widgets.slice();
+    if (list.includes(k)) list = list.filter(x => x !== k); else list.push(k);
+    if (!list.length) list = ["cost"];
+    S.settings.ui.tablet = Object.assign({}, S.settings.ui.tablet, { widgets: list });
+    await api("/api/settings","POST",{ui:{tablet:{widgets:list}}}).catch(()=>{});
+    renderDashSettings(); buildDashCarousel();
+  });
+  $("#dwOrder").onclick = () => orderSheet("Widget order", dashPrefs().widgets, k => WIDGET_DEFS[k] || k, null, async order => {
+    S.settings.ui.tablet = Object.assign({}, S.settings.ui.tablet, { widgets: order });
+    await api("/api/settings","POST",{ui:{tablet:{widgets:order}}}).catch(()=>{});
+    buildDashCarousel();
+  });
+  $("#dashRotate").onchange = async e => {
+    const v = Math.max(10, Math.min(120, Number(e.target.value) || 30));
+    S.settings.ui.tablet = Object.assign({}, S.settings.ui.tablet, { rotateSec: v });
+    await api("/api/settings","POST",{ui:{tablet:{rotateSec:v}}}).catch(()=>{});
+    dashManualPause();
+  };
+  $("#dashTfSw").onclick = async () => {
+    const v = !dashPrefs().tfRotate;
+    S.settings.ui.tablet = Object.assign({}, S.settings.ui.tablet, { tfRotate: v });
+    await api("/api/settings","POST",{ui:{tablet:{tfRotate:v}}}).catch(()=>{});
+    renderDashSettings(); dashManualPause();
+  };
+  $("#hide6mSw").onclick = async () => {
+    const v = !ui.hide6m;
+    S.settings.ui.hide6m = v;
+    await api("/api/settings","POST",{ui:{hide6m:v}}).catch(()=>{});
+    if (S.range === 4320 && v) S.range = 720;
+    renderDashSettings(); paintDashTf(); loadStats();
+  };
+  $("#roomOrderBtn").onclick = roomOrderSheet;
 }
 
 /* ============================= INIT ============================= */
@@ -2786,7 +4555,16 @@ function renderSettings() {
     S.state = st; S.presets = pr; S.autos = au.automations||{}; S.autoLog = au.log||[]; S.settings = se;
     applyTheme(resolveTheme());
     renderAll();
+    loadReport();
+    api("/api/activity").then(r => { S.activity = r.activity||[]; }).catch(()=>{});
   } catch(e){}
+  applyDashMode();
+  const bq = $("#bootQr");
+  if (bq) bq.innerHTML = `<div class="hint" style="text-align:center;margin-bottom:6px">Join from a phone — scan with the camera</div>` + qrBlock(location.origin, 140);
+  // keep dashboard data fresh while it's on screen
+  setInterval(() => {
+    if (dashOn() && !S.dashSuspended && !document.hidden) loadStats().then(refreshDashWidgets);
+  }, 60000);
   connectWS();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost","127.0.0.1"].includes(location.hostname))) {
     navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(()=>{});
@@ -2799,8 +4577,7 @@ function renderSettings() {
   // installs; this lock also fixes already-installed apps (Android Chrome
   // allows orientation lock in installed PWAs). Fails silently in browser tabs.
   try {
-    const isTablet = Math.min(screen.width, screen.height) >= 600;
-    const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(isTablet ? "landscape" : "portrait");
+    const p = screen.orientation && screen.orientation.lock && screen.orientation.lock(isTablet() ? "landscape" : "portrait");
     if (p && p.catch) p.catch(()=>{});
   } catch(e){}
   // bust back/forward cache so a restored page never shows a stale bundle

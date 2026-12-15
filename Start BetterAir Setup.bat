@@ -27,7 +27,7 @@ if "%IP%"=="" set "IP=localhost"
 rem --- Rebuild the transfer bundle (tar ships with Windows 10/11) -------------
 echo Building transfer bundle...
 cd ..
-tar --no-xattrs -czf BetterAir\betterair-transfer.tar.gz BetterAir/server.py BetterAir/static BetterAir/myplace.json BetterAir/requirements.txt BetterAir/requirements-ish.txt BetterAir/README.md BetterAir/setup-termux.sh BetterAir/start-betterair.sh BetterAir/setup.html
+tar --no-xattrs -czf BetterAir\betterair-transfer.tar.gz BetterAir/server.py BetterAir/static BetterAir/myplace.json BetterAir/requirements.txt BetterAir/requirements-ish.txt BetterAir/README.md BetterAir/setup-termux.sh BetterAir/start-betterair.sh BetterAir/scan-inverters.py BetterAir/setup.html
 if errorlevel 1 (
   echo ERROR: could not build the bundle. Windows 10 1803+ includes tar;
   echo on older systems install tar or use the manual steps in README.md.

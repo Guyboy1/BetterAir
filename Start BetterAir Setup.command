@@ -38,6 +38,7 @@ echo "Building transfer bundle..."
     BetterAir/README.md \
     BetterAir/setup-termux.sh \
     BetterAir/start-betterair.sh \
+    BetterAir/scan-inverters.py \
     BetterAir/setup.html
 ) || { echo "ERROR: could not build bundle (is 'tar' available?)"; read -r -p "Press Enter to close..." _; exit 1; }
 

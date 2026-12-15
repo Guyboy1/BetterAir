@@ -15,15 +15,19 @@ Python 3.9+
 import argparse
 import asyncio
 import csv
+import hashlib
 import io
 import json
 import math
 import os
+import random
 import socket
+import struct
 import subprocess
 import sys
 import time
 import uuid
+from collections import deque
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -85,15 +89,42 @@ config.setdefault("rate", 0.30)          # $ per kWh, editable in Insights
 config.setdefault("budgetDaily", 0)      # $ per day, 0 = disabled
 config.setdefault("budgetAction", "escalate")  # warn | low | escalate
 config.setdefault("autoUpdate", True)    # nightly git update check (Settings toggle)
+config.setdefault("tariffMode", "flat")  # flat | tou
+config.setdefault("tou", {
+    "peak": 0.45, "shoulder": 0.30, "offpeak": 0.18, "supply": 0.0,
+    # windows: {days:[0=Mon..6=Sun], from:"HH:MM", to:"HH:MM", period:"peak|shoulder|offpeak"}
+    "windows": [
+        {"days": [0, 1, 2, 3, 4], "from": "07:00", "to": "09:00", "period": "peak"},
+        {"days": [0, 1, 2, 3, 4], "from": "17:00", "to": "21:00", "period": "peak"},
+        {"days": [0, 1, 2, 3, 4, 5, 6], "from": "22:00", "to": "06:00", "period": "offpeak"},
+    ],
+    "plan": None,
+})
+config.setdefault("solar", {"enabled": False, "brand": "fronius", "ip": "", "port": 0,
+                            "pollSec": 10, "wsUrl": "", "jsonPath": "", "sn": ""})
+config.setdefault("roomBudgets", {})     # zid -> {daily: $, warn: %}
+config.setdefault("pinBudget", "")       # sha256 of general-budget PIN ("" = none)
+config.setdefault("pinRooms", "")        # sha256 of room-budget PIN ("" = none)
 if "lat" not in config or "lon" not in config:
     config.setdefault("lat", -27.4698)   # Brisbane default
     config.setdefault("lon", 153.0251)
     config.setdefault("locSource", "default")
-    save_json(CONFIG_F, config)
+save_json(CONFIG_F, config)
 presets: Dict[str, Any] = load_json(PRESETS_F, {"presets": {}})
 automations: Dict[str, Any] = load_json(AUTOMATIONS_F, {"automations": {}})
 ui_prefs: Dict[str, Any] = load_json(UI_F, {"zones": {}, "theme": "auto"})
 automation_log: List[Dict[str, Any]] = load_json(AUTOLOG_F, [])
+TRASH_F = DATA / "trash.json"
+ACTIVITY_F = DATA / "activity.json"
+REPORTS_F = DATA / "reports.json"
+RBS_F = DATA / "room_budget_state.json"
+PRECOOL_F = DATA / "precool.json"
+trash: Dict[str, Any] = load_json(TRASH_F, {"presets": {}, "automations": {}})
+activity: List[Dict[str, Any]] = load_json(ACTIVITY_F, [])
+reports: Dict[str, Any] = load_json(REPORTS_F, {})
+room_budget_state: Dict[str, Any] = load_json(RBS_F, {})
+precool_state: Dict[str, Any] = load_json(PRECOOL_F, {"jobs": {}, "scenes": {}})
+MAX_ITEMS = 50                            # scenes / automations hard limit
 # Per-room countdown timers run here in the backend (the controller only has a
 # system-wide countDownToOff). Each entry: {"until": epoch, "minutes": original}.
 room_timers: Dict[str, Any] = load_json(ROOMTIMERS_F, {})
@@ -120,6 +151,17 @@ class Runtime:
         self.pending: Dict[str, float] = {}      # optimistic overrides -> expiry
         self.budget_stage: int = 0
         self.budget_day: str = ""
+        self.solar: Dict[str, Any] = {"w": 0.0, "ok": False, "ts": 0.0, "error": ""}
+        self.temp_hist: Dict[str, deque] = {}    # zone -> recent (t, temp) for window detection
+        self.window_cooldown: Dict[str, float] = {}
+        self.budget_info: Dict[str, Any] = {}    # general + per-room budget snapshot for clients
+        self.tasks: Dict[str, Any] = {}          # named background tasks (watchdog)
+        self.ws_names: Dict[int, str] = {}       # id(ws) -> device name
+        self.had_clients: bool = False
+        self.cool_cache: Dict[str, Any] = {"t": 0.0, "data": None}
+        self.pin_challenges: Dict[str, Dict[str, Any]] = {}
+        self.plan_cache: Dict[str, Any] = {}     # AER plan list cache
+        self.report_notified: str = ""
 
 
 RT = Runtime()
@@ -182,6 +224,10 @@ def public_state() -> Dict[str, Any]:
                 "remaining": max(0.0, tm.get("until", 0) - now())}
             for z, tm in room_timers.items()
         },
+        "solar": {"w": round(solar_w()), "ok": RT.solar.get("ok", False),
+                  "enabled": bool((config.get("solar") or {}).get("enabled"))},
+        "budgetInfo": RT.budget_info,
+        "clients": len(RT.clients),
     }
 
 
@@ -471,6 +517,7 @@ async def poll_loop() -> None:
                     asyncio.create_task(ensure_connection())
             if RT.state:
                 await check_room_timers()
+                await check_open_windows()
                 await push_state()
                 await maybe_log()
         except Exception as e:
@@ -520,6 +567,404 @@ def sun_times() -> Dict[str, Optional[float]]:
         return {"sunrise": None, "sunset": None}
 
 # ---------------------------------------------------------------------------
+# Time-of-use tariffs
+# ---------------------------------------------------------------------------
+
+def _hhmm(s: str) -> int:
+    try:
+        h, m = str(s).split(":")
+        return int(h) * 60 + int(m)
+    except Exception:
+        return 0
+
+
+def rate_at(ts: float) -> tuple:
+    """($/kWh, period) effective at a timestamp. Flat mode returns the single rate."""
+    if config.get("tariffMode", "flat") != "tou":
+        return float(config.get("rate", RATE) or RATE), "flat"
+    tou = config.get("tou") or {}
+    d = datetime.fromtimestamp(ts)
+    mins = d.hour * 60 + d.minute
+    dow = d.weekday()
+    period = "shoulder"
+    for w in tou.get("windows") or []:
+        if dow not in (w.get("days") or [0, 1, 2, 3, 4, 5, 6]):
+            continue
+        a, b = _hhmm(w.get("from", "00:00")), _hhmm(w.get("to", "23:59"))
+        inside = (a <= mins < b) if a <= b else (mins >= a or mins < b)
+        if inside:
+            period = w.get("period", "shoulder")
+    rate = float(tou.get(period, tou.get("shoulder", config.get("rate", RATE))) or 0)
+    return rate, period
+
+
+def tariff_summary() -> Dict[str, Any]:
+    rate, period = rate_at(now())
+    return {"mode": config.get("tariffMode", "flat"), "rate": rate, "period": period,
+            "tou": config.get("tou") or {}}
+
+
+# ---- AER Energy Made Easy CDR proxy (no key needed; server-side to avoid CORS) ----
+
+AER_RETAILERS = [
+    {"id": "agl", "name": "AGL"}, {"id": "origin", "name": "Origin Energy"},
+    {"id": "energyaustralia", "name": "EnergyAustralia"}, {"id": "ergon", "name": "Ergon Energy"},
+    {"id": "amber", "name": "Amber Electric"}, {"id": "alinta", "name": "Alinta Energy"},
+    {"id": "actewagl", "name": "ActewAGL"}, {"id": "dodo", "name": "Dodo Power & Gas"},
+    {"id": "engie", "name": "ENGIE"}, {"id": "aurora", "name": "Aurora Energy"},
+    {"id": "diamond", "name": "Diamond Energy"}, {"id": "discover", "name": "Discover Energy"},
+    {"id": "energy-locals", "name": "Energy Locals"}, {"id": "blue-nrg", "name": "Blue NRG"},
+    {"id": "ampol", "name": "Ampol Energy"}, {"id": "coles", "name": "Coles Energy"},
+    {"id": "1st-energy", "name": "1st Energy"},
+]
+AER_BASE = "https://cdr.energymadeeasy.gov.au"
+
+
+def _norm_price(v: Any) -> float:
+    """CDR unit prices are $/kWh strings; some retailers publish cents. >2 ⇒ cents."""
+    try:
+        x = float(v)
+    except Exception:
+        return 0.0
+    return round(x / 100.0, 4) if x > 2 else round(x, 4)
+
+
+def _parse_plan_rates(detail: Dict[str, Any]) -> Dict[str, Any]:
+    """Extract usage rates ($/kWh), TOU windows and daily supply charge from a v3 plan."""
+    contract = detail.get("electricityContract") or {}
+    rates: Dict[str, float] = {}
+    windows: List[Dict[str, Any]] = []
+    for ur in contract.get("usageRates") or []:
+        block = str(ur.get("rateBlockUType", "")).lower()
+        tou_list = ur.get("timeOfUseRates") or []
+        if block in ("controlledload", "demand"):
+            continue
+        if tou_list:
+            for t in tou_list:
+                price = _norm_price(t.get("unitPrice", ur.get("unitPrice")))
+                label = str(t.get("timePeriod") or t.get("displayName") or "").upper()
+                period = ("peak" if "PEAK" in label and "OFF" not in label else
+                          "offpeak" if "OFF" in label else
+                          "shoulder" if "SHOULDER" in label else "shoulder")
+                if "ANYTIME" in label or not label:
+                    rates.setdefault("flat", price)
+                    continue
+                rates.setdefault(period, price)
+                st, en = t.get("startTime"), t.get("endTime")
+                if st and en:
+                    days = t.get("daysOfWeek") or [0, 1, 2, 3, 4, 5, 6]
+                    windows.append({"days": days, "from": str(st)[:5], "to": str(en)[:5], "period": period})
+        else:
+            price = _norm_price(ur.get("unitPrice"))
+            if price > 0:
+                rates.setdefault("flat", price)
+    supply = 0.0
+    for fee in contract.get("dailySupplyCharges") or []:
+        supply = max(supply, _norm_price(fee.get("dailyCharge")))
+    if not supply:
+        supply = _norm_price(contract.get("dailySupplyCharge", 0))
+    return {"rates": rates, "windows": windows, "supply": supply}
+
+
+def _plan_eligible(geo: Dict[str, Any], postcode: str) -> bool:
+    geo = geo or {}
+    inc = [str(p) for p in (geo.get("includedPostcodes") or geo.get("eligiblePostcodes") or [])]
+    exc = [str(p) for p in (geo.get("excludedPostcodes") or [])]
+    if postcode in exc:
+        return False
+    return not inc or postcode in inc
+
+
+async def aer_fetch_plans(retailer: str, postcode: str) -> Dict[str, Any]:
+    cache_key = f"{retailer}:{postcode}"
+    hit = RT.plan_cache.get(cache_key)
+    if hit and now() - hit["t"] < 3600:
+        return hit["data"]
+    headers = {"Accept": "application/json"}
+    async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        url = f"{AER_BASE}/{retailer}/cds-au/v1/energy/plans?type=ALL&page-size=1000"
+        plans: List[Dict[str, Any]] = []
+        for _ in range(6):  # pagination safety cap
+            r = await client.get(url, headers=dict(headers, **{"x-v": "1", "x-min-v": "1"}))
+            r.raise_for_status()
+            body = r.json()
+            plans.extend((body.get("data") or {}).get("plans") or [])
+            nxt = (body.get("links") or {}).get("next")
+            if not nxt:
+                break
+            url = nxt
+        # the list already carries geography — filter by postcode before detail lookups
+        eligible = [p for p in plans
+                    if str(p.get("fuelType", "ELECTRICITY")).upper() == "ELECTRICITY"
+                    and _plan_eligible(p.get("geography"), postcode)]
+        sem = asyncio.Semaphore(8)
+        out: List[Dict[str, Any]] = []
+        detail_ok = 0
+
+        async def detail(p: Dict[str, Any]):
+            nonlocal detail_ok
+            pid = p.get("planId")
+            if not pid:
+                return
+            entry = {"id": pid, "name": p.get("displayName") or pid, "retailer": retailer,
+                     "rates": {}, "windows": [], "supply": 0.0, "pricing": False}
+            async with sem:
+                try:
+                    r = await client.get(f"{AER_BASE}/{retailer}/cds-au/v3/energy/plans/{pid}",
+                                         headers=dict(headers, **{"x-v": "3", "x-min-v": "3"}))
+                    if r.status_code == 200:
+                        d = (r.json().get("data") or {})
+                        if _plan_eligible(d.get("geography") or p.get("geography"), postcode):
+                            parsed = _parse_plan_rates(d)
+                            entry.update(parsed)
+                            entry["name"] = d.get("displayName") or entry["name"]
+                            entry["pricing"] = bool(parsed["rates"])
+                            if entry["pricing"]:
+                                detail_ok += 1
+                except Exception:
+                    pass
+            out.append(entry)
+        # cap detail lookups so a 1000-plan retailer stays responsive
+        await asyncio.gather(*[detail(p) for p in eligible[:80]])
+    out.sort(key=lambda p: (not p["pricing"], p["name"]))
+    data = {"ok": True, "retailer": retailer, "postcode": postcode, "plans": out,
+            "scanned": len(plans), "eligible": len(eligible), "pricingAvailable": detail_ok > 0}
+    RT.plan_cache[cache_key] = {"t": now(), "data": data}
+    return data
+
+
+# ---------------------------------------------------------------------------
+# Solar: local inverter polling (Fronius + major brands) + generic WebSocket
+# ---------------------------------------------------------------------------
+
+SOLAR_BRANDS = [
+    {"id": "fronius", "name": "Fronius (Solar API)"},
+    {"id": "enphase", "name": "Enphase Envoy / IQ Gateway"},
+    {"id": "solplanet", "name": "Solplanet / AISWEI"},
+    {"id": "apsystems", "name": "APsystems EZ1"},
+    {"id": "sma", "name": "SMA (WebConnect)"},
+    {"id": "sungrow", "name": "Sungrow (Modbus)"},
+    {"id": "huawei", "name": "Huawei SUN2000 (Modbus)"},
+    {"id": "victron", "name": "Victron Energy (Modbus)"},
+    {"id": "solaredge", "name": "SolarEdge (Modbus)"},
+    {"id": "deye", "name": "Deye (Modbus)"},
+    {"id": "solis", "name": "Solis (Modbus)"},
+    {"id": "sofar", "name": "Sofar Solar (Modbus)"},
+    {"id": "luxpower", "name": "LuxPower / EG4"},
+    {"id": "custom", "name": "Custom WebSocket / HTTP JSON"},
+]
+
+
+async def _modbus_read(ip: str, port: int, unit: int, fc: int, addr: int, count: int,
+                       timeout: float = 2.0) -> Optional[List[int]]:
+    """Minimal Modbus TCP read (fc 3 holding / 4 input). Returns register list or None."""
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(ip, port), timeout)
+        try:
+            req = struct.pack(">HHHBBHH", 1, 0, 6, unit, fc, addr, count)
+            writer.write(req)
+            await writer.drain()
+            head = await asyncio.wait_for(reader.readexactly(8), timeout)
+            _, _, length, r_unit, r_fc = struct.unpack(">HHHBB", head)
+            body = await asyncio.wait_for(reader.readexactly(length - 2), timeout)
+            if r_fc & 0x80:
+                return None
+            n = body[0]
+            return list(struct.unpack(">" + "H" * (n // 2), body[1:1 + n]))
+        finally:
+            writer.close()
+    except Exception:
+        return None
+
+
+async def _sunspec_power(ip: str, port: int, unit: int = 1) -> Optional[float]:
+    """Scan the SunSpec register map for inverter model 101/102/103 → AC power (W)."""
+    for base in (40000, 0, 50000):
+        regs = await _modbus_read(ip, port, unit, 3, base, 2)
+        if not regs or regs[0] != 0x5375 or regs[1] != 0x6E53:  # "SunS"
+            continue
+        addr = base + 2
+        for _ in range(40):
+            hdr = await _modbus_read(ip, port, unit, 3, addr, 2)
+            if not hdr:
+                return None
+            mid, mlen = hdr
+            if mid == 0xFFFF:
+                return None
+            if mid in (101, 102, 103):
+                # model 101/102/103: AC_Power at offset 14, AC_Power_SF at 15
+                data = await _modbus_read(ip, port, unit, 3, addr + 2 + 14, 2)
+                if not data:
+                    return None
+                raw = data[0] if data[0] < 0x8000 else data[0] - 0x10000
+                sf = data[1] if data[1] < 0x8000 else data[1] - 0x10000
+                if raw == -32768:
+                    return None
+                return float(raw * (10 ** sf))
+            addr += 2 + mlen
+        return None
+    return None
+
+
+async def solar_read_http(cfg: Dict[str, Any]) -> Optional[float]:
+    brand, ip = cfg.get("brand", "fronius"), cfg.get("ip", "")
+    port = int(cfg.get("port") or 0)
+    if not ip:
+        return None
+    async with httpx.AsyncClient(timeout=4.0, verify=False) as client:
+        if brand == "fronius":
+            u = f"http://{ip}{':' + str(port) if port else ''}/solar_api/v1/GetPowerFlowRealtimeData.fcgi"
+            d = (await client.get(u)).json()
+            site = ((d.get("Body") or {}).get("Data") or {}).get("Site") or {}
+            pv = site.get("P_PV")
+            return max(0.0, float(pv)) if pv is not None else 0.0
+        if brand == "enphase":
+            u = f"https://{ip}{':' + str(port) if port else ''}/api/v1/production"
+            d = (await client.get(u)).json()
+            return max(0.0, float(d.get("wattsNow", 0)))
+        if brand == "solplanet":
+            u = f"http://{ip}:{port or 8484}/getdevdata.cgi?device=2" + (f"&sn={cfg['sn']}" if cfg.get("sn") else "")
+            d = (await client.get(u)).json()
+            return max(0.0, float(d.get("pac", 0)))
+        if brand == "apsystems":
+            u = f"http://{ip}:{port or 8050}/getOutputData"
+            d = (await client.get(u)).json()
+            body = d.get("body") or d
+            p = body.get("power") or body.get("p") or []
+            if isinstance(p, list):
+                return max(0.0, sum(float(x) for x in p))
+            return max(0.0, float(body.get("power", 0)))
+        if brand == "sma":
+            u = f"http://{ip}{':' + str(port) if port else ''}/dyn/getDashValues.json"
+            r = await client.post(u, json={})
+            d = r.json().get("result") or {}
+            for dev in d.values():
+                v = (dev.get("6100_40263F00") or {}).get("1")
+                if v:
+                    val = v[0].get("val")
+                    if val is not None:
+                        return max(0.0, float(val))
+            return None
+        if brand == "custom":
+            u = cfg.get("wsUrl", "")
+            if u.startswith("http"):
+                d = (await client.get(u)).json()
+                cur: Any = d
+                for part in (cfg.get("jsonPath") or "").split("."):
+                    if part:
+                        cur = cur.get(part) if isinstance(cur, dict) else None
+                return max(0.0, float(cur)) if cur is not None else None
+    return None
+
+
+async def solar_read_modbus(cfg: Dict[str, Any]) -> Optional[float]:
+    brand, ip = cfg.get("brand"), cfg.get("ip", "")
+    port = int(cfg.get("port") or 0)
+    if not ip:
+        return None
+    if brand == "solaredge":
+        for p in ([port] if port else [1502, 502]):
+            w = await _sunspec_power(ip, p, 1)
+            if w is not None:
+                return max(0.0, w)
+        return None
+    if brand == "victron":
+        for unit in (100, 0, 1):
+            w = await _sunspec_power(ip, port or 502, unit)
+            if w is not None:
+                return max(0.0, w)
+        return None
+    if brand == "huawei":
+        regs = await _modbus_read(ip, port or 502, 1, 3, 32064, 2)
+        if regs:
+            raw = (regs[0] << 16) | regs[1]
+            if raw >= 0x80000000:
+                raw -= 0x100000000
+            return max(0.0, float(raw))
+        return None
+    if brand == "sungrow":
+        regs = await _modbus_read(ip, port or 502, 1, 4, 5016, 2)
+        if regs:
+            return max(0.0, float((regs[0] << 16) | regs[1]))
+        return None
+    # Deye / Solis / Sofar / LuxPower: try SunSpec, then common total-power registers
+    w = await _sunspec_power(ip, port or 502, 1)
+    if w is not None:
+        return max(0.0, w)
+    for fc, addr, n in ((4, 3004, 2), (3, 672, 2), (4, 0x0006, 1)):
+        regs = await _modbus_read(ip, port or 502, 1, fc, addr, n)
+        if regs:
+            raw = (regs[0] << 16) | regs[1] if n == 2 else regs[0]
+            if 0 <= raw < 100000:
+                return float(raw)
+    return None
+
+
+async def solar_ws_loop(cfg: Dict[str, Any]) -> None:
+    """Generic WebSocket inverter feed: keep the latest watts from JSON messages."""
+    import websockets
+    url = cfg.get("wsUrl", "")
+    path = [p for p in (cfg.get("jsonPath") or "").split(".") if p]
+    while config.get("solar", {}).get("enabled") and config["solar"].get("brand") == "custom" \
+            and config["solar"].get("wsUrl", "").startswith("ws"):
+        try:
+            async with websockets.connect(url, open_timeout=6, ping_interval=20) as ws:
+                RT.solar["ok"] = True
+                RT.solar["error"] = ""
+                async for raw in ws:
+                    try:
+                        cur: Any = json.loads(raw)
+                        for part in path:
+                            cur = cur.get(part) if isinstance(cur, dict) else None
+                        if cur is not None:
+                            RT.solar.update(w=max(0.0, float(cur)), ts=now(), ok=True, error="")
+                    except Exception:
+                        continue
+        except Exception as e:
+            RT.solar.update(ok=False, error=str(e)[:120])
+            await asyncio.sleep(10)
+
+
+async def solar_loop() -> None:
+    ws_task = None
+    while True:
+        cfg = config.get("solar") or {}
+        try:
+            if not cfg.get("enabled") or not (cfg.get("ip") or cfg.get("wsUrl")):
+                RT.solar.update(w=0.0, ok=False, error="")
+                if ws_task:
+                    ws_task.cancel(); ws_task = None
+                await asyncio.sleep(5)
+                continue
+            if cfg.get("brand") == "custom" and str(cfg.get("wsUrl", "")).startswith("ws"):
+                if not ws_task or ws_task.done():
+                    ws_task = asyncio.create_task(solar_ws_loop(cfg))
+                await asyncio.sleep(5)
+                continue
+            if ws_task:
+                ws_task.cancel(); ws_task = None
+            w = await solar_read_http(cfg)
+            if w is None:
+                w = await solar_read_modbus(cfg)
+            if w is None:
+                RT.solar.update(ok=False, error="No response from inverter")
+            else:
+                RT.solar.update(w=w, ok=True, ts=now(), error="")
+        except Exception as e:
+            RT.solar.update(ok=False, error=str(e)[:120])
+        await asyncio.sleep(max(5, int(cfg.get("pollSec", 10) or 10)))
+
+
+def solar_w() -> float:
+    s = config.get("solar") or {}
+    if not s.get("enabled") or not RT.solar.get("ok"):
+        return 0.0
+    if now() - RT.solar.get("ts", 0) > 120:   # stale feed ⇒ don't credit solar
+        return 0.0
+    return float(RT.solar.get("w", 0))
+
+
+# ---------------------------------------------------------------------------
 # Temperature logging + analytics
 # ---------------------------------------------------------------------------
 
@@ -529,6 +974,8 @@ async def maybe_log() -> None:
     RT.last_log = now()
     rotate_logs()
     snap: Dict[str, Any] = {"t": int(now()), "ac": {}}
+    if (config.get("solar") or {}).get("enabled"):
+        snap["solar"] = round(solar_w(), 1)
     for ac_id, ac in RT.state["aircons"].items():
         info = ac.get("info", {})
         entry = {
@@ -668,10 +1115,22 @@ def eval_tree(node: Dict[str, Any], flat: Dict[str, Any], prev: Dict[str, Any], 
 
 async def run_actions(actions: List[Dict[str, Any]]) -> None:
     for act in actions:
-        if act.get("type") == "preset":
+        if act.get("type") == "vacation":
+            pa = primary_ac()
+            if not pa:
+                continue
+            ac_id, ac = pa
+            zp = {zid: {"state": "open"} for zid in (ac.get("zones") or {})}
+            await apply_change({ac_id: {"info": {"state": "on", "mode": "vent", "fan": "high",
+                                                 "countDownToOff": 30}, "zones": zp}},
+                               source="automation")
+        elif act.get("type") == "preset":
             p = presets["presets"].get(act.get("id"))
             if p:
-                await apply_change(with_scene_duration(p), source="automation-preset")
+                payload = with_scene_duration(p)
+                for inp in p.get("inputs") or []:
+                    payload = apply_scene_input(payload, inp, inp.get("default"))
+                await apply_change(payload, source="automation-preset")
         elif act.get("type") == "set":
             payload = act.get("payload", {})
             dur = float(act.get("duration") or 0)
@@ -684,6 +1143,9 @@ async def run_actions(actions: List[Dict[str, Any]]) -> None:
             await apply_change(payload, source="automation")
             if dur > 0 and target and target != "system":
                 await set_room_timer(target, dur)
+            for zid in act.get("timerTargets") or []:
+                if dur > 0:
+                    await set_room_timer(zid, dur)
 
 
 async def automation_loop() -> None:
@@ -717,13 +1179,106 @@ async def automation_loop() -> None:
                 del automation_log[:-200]
                 save_json(AUTOLOG_F, automation_log)
                 rule["lastRun"] = entry["t"]
+                if rule.get("once"):
+                    # one-time automation: delete itself after running (recoverable
+                    # from Recently Deleted for 30 days like any other deletion)
+                    automations["automations"].pop(aid, None)
+                    trash.setdefault("automations", {})[aid] = dict(rule, deletedAt=now())
+                    save_json(TRASH_F, trash)
+                    entry["once"] = True
                 save_json(AUTOMATIONS_F, automations)
                 await broadcast({"type": "automation", "payload": entry})
+                if rule.get("once"):
+                    await broadcast({"type": "automations", "payload": automations["automations"]})
         except Exception:
             continue
 
 
-async def apply_change(payload: Dict[str, Any], source: str = "user") -> Dict[str, Any]:
+def zone_display(zid: str) -> str:
+    override = ((ui_prefs.get("zones") or {}).get(zid) or {}).get("name")
+    if override:
+        return override
+    for ac in (RT.state.get("aircons") or {}).values():
+        z = (ac.get("zones") or {}).get(zid)
+        if z:
+            return z.get("name", zid)
+    return zid
+
+
+def describe_payload(payload: Dict[str, Any]) -> List[str]:
+    """Human-readable change descriptions for the activity feed."""
+    out: List[str] = []
+    for ac_id, ac in payload.items():
+        if not isinstance(ac, dict):
+            continue
+        inf = ac.get("info") or {}
+        if "state" in inf:
+            out.append("System turned " + ("on" if inf["state"] == "on" else "off"))
+        if "mode" in inf:
+            out.append(f"Mode → {str(inf['mode']).capitalize()}")
+        if "fan" in inf:
+            out.append(f"Fan → {inf['fan']}")
+        if "setTemp" in inf:
+            out.append(f"Target → {inf['setTemp']}°")
+        if "myZone" in inf:
+            zid = next((z for z, zz in ((RT.state.get("aircons") or {}).get(ac_id, {}).get("zones") or {}).items()
+                        if zz.get("number") == inf["myZone"]), None)
+            out.append(f"Main room → {zone_display(zid) if zid else inf['myZone']}")
+        if "countDownToOff" in inf:
+            v = inf["countDownToOff"]
+            out.append(f"Sleep timer → {v:g} min" if v else "Sleep timer cleared")
+        if "countDownToOn" in inf:
+            v = inf["countDownToOn"]
+            out.append(f"Start timer → {v:g} min" if v else "Start timer cleared")
+        for zid, z in (ac.get("zones") or {}).items():
+            nm = zone_display(zid)
+            if "state" in z:
+                out.append(f"{nm} {'opened' if z['state'] == 'open' else 'closed'}")
+            if "setTemp" in z:
+                out.append(f"{nm} target → {z['setTemp']}°")
+            if "value" in z:
+                out.append(f"{nm} airflow → {z['value']}%")
+            if "name" in z:
+                out.append(f"Room renamed → {z['name']}")
+    return out
+
+
+async def log_activity(text: str, client: str = "") -> None:
+    entry = {"t": int(now()), "text": text, "client": client or "System"}
+    activity.append(entry)
+    del activity[:-500]
+    save_json(ACTIVITY_F, activity)
+    await broadcast({"type": "activity", "payload": entry})
+
+
+def guard_user_payload(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Block user actions that close the main room or reopen a budget-locked room."""
+    for ac_id, ac in payload.items():
+        if not isinstance(ac, dict):
+            continue
+        live = (RT.state.get("aircons") or {}).get(ac_id) or {}
+        info = live.get("info") or {}
+        zones = live.get("zones") or {}
+        inf = ac.get("info") or {}
+        for zid, z in (ac.get("zones") or {}).items():
+            zz = zones.get(zid)
+            if not zz:
+                continue
+            if z.get("state") == "close" and zz.get("type", 0) != 0 \
+                    and zz.get("number") == info.get("myZone") and "myZone" not in inf \
+                    and inf.get("state") != "off":
+                return {"ok": False, "error": "main-room", "zone": zid, "name": zone_display(zid)}
+            st = room_budget_state.get(zid) or {}
+            if z.get("state") == "open" and st.get("locked") and not st.get("override"):
+                return {"ok": False, "error": "budget-locked", "zone": zid, "name": zone_display(zid)}
+    return None
+
+
+async def apply_change(payload: Dict[str, Any], source: str = "user", client: str = "") -> Dict[str, Any]:
+    if source == "user":
+        blocked = guard_user_payload(payload)
+        if blocked:
+            return blocked
     apply_optimistic(payload)
     await push_state()
     ok = await send_to_device(payload)
@@ -732,7 +1287,47 @@ async def apply_change(payload: Dict[str, Any], source: str = "user") -> Dict[st
         if RT.fail_count >= 3 and RT.connected:
             RT.connected = False
             asyncio.create_task(ensure_connection())
+    if ok:
+        who = client if source == "user" else {
+            "automation": "Automation", "automation-preset": "Automation",
+            "preset": "Scene", "budget": "Budget guard", "room-timer": "Room timer",
+            "window-guard": "Window guard", "precool": "Pre-conditioning",
+        }.get(source, source)
+        for line in describe_payload(payload):
+            await log_activity(line, who or "System")
     return {"ok": ok, "source": source}
+
+
+async def check_open_windows() -> None:
+    """A room warming ≥2° within a minute while cooling is losing cooled air —
+    close it and tell everyone why. Uses the live poll stream, no extra hardware."""
+    ac_id, ac = primary_ac() or (None, None)
+    if not ac:
+        return
+    info = ac.get("info") or {}
+    if info.get("state") != "on" or info.get("mode") not in ("cool", "dry", "auto"):
+        RT.temp_hist.clear()
+        return
+    t = now()
+    for zid, z in (ac.get("zones") or {}).items():
+        m = z.get("measuredTemp")
+        if z.get("type", 0) == 0 or not m or m <= 0:
+            continue
+        dq = RT.temp_hist.setdefault(zid, deque(maxlen=40))
+        dq.append((t, float(m)))
+        while dq and t - dq[0][0] > 75:
+            dq.popleft()
+        if z.get("state") != "open" or len(dq) < 2:
+            continue
+        old_t, old_m = dq[0]
+        if 20 <= t - old_t <= 75 and float(m) - old_m >= 2.0 \
+                and t - RT.window_cooldown.get(zid, 0) > 600:
+            RT.window_cooldown[zid] = t
+            delta = round(float(m) - old_m, 1)
+            await apply_change({ac_id: {"zones": {zid: {"state": "close"}}}}, source="window-guard")
+            await broadcast({"type": "window", "payload": {
+                "zone": zid, "name": zone_display(zid), "delta": delta}})
+            await log_activity(f"{zone_display(zid)} closed — warmed {delta}° in a minute while cooling (possible open window)", "Window guard")
 
 # ---------------------------------------------------------------------------
 # Per-room timers (backend-driven) + main-room handoff
@@ -809,7 +1404,7 @@ async def api_set(request: Request):
     payload = body.get("payload") or {}
     if not payload:
         return JSONResponse({"ok": False, "error": "empty payload"}, status_code=400)
-    return await apply_change(payload)
+    return await apply_change(payload, client=str(body.get("client") or "")[:60])
 
 
 @app.post("/api/roomtimer")
@@ -872,12 +1467,93 @@ async def api_get_settings():
 async def api_set_settings(request: Request):
     body = await request.json()
     if "config" in body:
-        config.update(body["config"])
+        cfg = body["config"]
+        # PIN protection: general budget keys and room-budget keys
+        if any(k in cfg for k in ("budgetDaily", "budgetAction")) and not pin_ok("general", body.get("pin")):
+            return JSONResponse({"ok": False, "error": "pin"}, status_code=403)
+        if "roomBudgets" in cfg and not pin_ok("rooms", body.get("pin")):
+            return JSONResponse({"ok": False, "error": "pin"}, status_code=403)
+        # PIN changes go through /api/pin only
+        cfg.pop("pinBudget", None)
+        cfg.pop("pinRooms", None)
+        config.update(cfg)
         save_json(CONFIG_F, config)
     if "ui" in body:
         deep_merge(ui_prefs, body["ui"])
         save_json(UI_F, ui_prefs)
     await broadcast({"type": "settings", "payload": {"config": config, "ui": ui_prefs}})
+    return {"ok": True}
+
+
+# ---- PIN management (optional; reset via a server-generated maths challenge) ----
+
+@app.get("/api/pin/challenge")
+async def api_pin_challenge():
+    a, b = random.randint(3, 19), random.randint(3, 12)
+    op = random.choice(["+", "×"])
+    cid = uuid.uuid4().hex[:10]
+    RT.pin_challenges[cid] = {"answer": a + b if op == "+" else a * b, "t": now()}
+    for k, v in list(RT.pin_challenges.items()):
+        if now() - v["t"] > 600:
+            RT.pin_challenges.pop(k, None)
+    return {"id": cid, "question": f"{a} {op} {b}"}
+
+
+@app.post("/api/pin")
+async def api_pin(request: Request):
+    body = await request.json()
+    scope = body.get("scope", "general")
+    if scope not in ("general", "rooms"):
+        return JSONResponse({"ok": False, "error": "bad scope"}, status_code=400)
+    key = "pinBudget" if scope == "general" else "pinRooms"
+    action = body.get("action", "verify")
+    pin = str(body.get("pin") or "")
+    if action == "verify":
+        return {"ok": pin_ok(scope, pin)}
+    if action in ("set", "clear"):
+        if config.get(key) and not pin_ok(scope, body.get("oldPin")):
+            return JSONResponse({"ok": False, "error": "pin"}, status_code=403)
+        if action == "set":
+            if not (4 <= len(pin) <= 8 and pin.isdigit()):
+                return JSONResponse({"ok": False, "error": "PIN must be 4–8 digits"}, status_code=400)
+            config[key] = pin_hash(pin)
+        else:
+            config[key] = ""
+        save_json(CONFIG_F, config)
+        await broadcast({"type": "settings", "payload": {"config": config, "ui": ui_prefs}})
+        return {"ok": True}
+    if action == "reset":
+        ch = RT.pin_challenges.pop(str(body.get("challengeId") or ""), None)
+        if not ch or now() - ch["t"] > 600:
+            return JSONResponse({"ok": False, "error": "challenge expired — try again"}, status_code=400)
+        try:
+            correct = int(str(body.get("answer")).strip()) == ch["answer"]
+        except Exception:
+            correct = False
+        if not correct:
+            return JSONResponse({"ok": False, "error": "wrong answer"}, status_code=403)
+        if not (4 <= len(pin) <= 8 and pin.isdigit()):
+            return JSONResponse({"ok": False, "error": "PIN must be 4–8 digits"}, status_code=400)
+        config[key] = pin_hash(pin)
+        save_json(CONFIG_F, config)
+        await broadcast({"type": "settings", "payload": {"config": config, "ui": ui_prefs}})
+        return {"ok": True}
+    return JSONResponse({"ok": False, "error": "bad action"}, status_code=400)
+
+
+@app.post("/api/roombudget/override")
+async def api_roombudget_override(request: Request):
+    body = await request.json()
+    zid = str(body.get("zone") or "")
+    if not pin_ok("rooms", body.get("pin")):
+        return JSONResponse({"ok": False, "error": "pin"}, status_code=403)
+    st = room_budget_state.get(zid)
+    if not st:
+        return JSONResponse({"ok": False, "error": "no budget state"}, status_code=404)
+    st.update(locked=False, override=True, stage=0)
+    save_json(RBS_F, room_budget_state)
+    await log_activity(f"{zone_display(zid)} budget overridden until midnight", str(body.get("client") or "User"))
+    await push_state()
     return {"ok": True}
 
 
@@ -892,6 +1568,9 @@ async def api_presets():
 async def api_save_preset(request: Request):
     body = await request.json()
     pid = body.get("id") or f"p{uuid.uuid4().hex[:8]}"
+    if pid not in presets["presets"] and len(presets["presets"]) >= MAX_ITEMS:
+        return JSONResponse({"ok": False, "error": "limit",
+                             "message": f"Limit of {MAX_ITEMS} scenes reached"}, status_code=400)
     body["id"] = pid
     presets["presets"][pid] = body
     save_json(PRESETS_F, presets)
@@ -899,9 +1578,24 @@ async def api_save_preset(request: Request):
     return {"ok": True, "id": pid}
 
 
+def purge_trash() -> None:
+    cutoff = now() - 30 * 86400
+    changed = False
+    for kind in ("presets", "automations"):
+        for tid, item in list(trash.get(kind, {}).items()):
+            if item.get("deletedAt", 0) < cutoff:
+                trash[kind].pop(tid, None)
+                changed = True
+    if changed:
+        save_json(TRASH_F, trash)
+
+
 @app.delete("/api/presets/{pid}")
 async def api_delete_preset(pid: str):
-    presets["presets"].pop(pid, None)
+    p = presets["presets"].pop(pid, None)
+    if p:
+        trash.setdefault("presets", {})[pid] = dict(p, deletedAt=now())
+        save_json(TRASH_F, trash)
     save_json(PRESETS_F, presets)
     await broadcast({"type": "presets", "payload": presets})
     return {"ok": True}
@@ -920,11 +1614,54 @@ def with_scene_duration(p: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @app.post("/api/presets/{pid}/apply")
-async def api_apply_preset(pid: str):
+async def api_apply_preset(pid: str, request: Request):
     p = presets["presets"].get(pid)
     if not p:
         return JSONResponse({"ok": False, "error": "not found"}, status_code=404)
-    return await apply_change(with_scene_duration(p), source="preset")
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    payload = with_scene_duration(p)
+    # scene inputs: caller may supply values; otherwise defaults are used
+    for inp in p.get("inputs") or []:
+        val = (body.get("inputs") or {}).get(inp.get("key"), inp.get("default"))
+        payload = apply_scene_input(payload, inp, val)
+    if p.get("precool", {}).get("enabled"):
+        pc = dict(p["precool"])
+        if (body.get("inputs") or {}).get("precool.by"):
+            pc["by"] = body["inputs"]["precool.by"]
+        precool_state.setdefault("scenes", {})[pid] = dict(pc, name=p.get("name", "Scene"), once=True)
+        save_json(PRECOOL_F, precool_state)
+        await broadcast({"type": "precool", "payload": {"event": "scheduled", "name": p.get("name", "Scene"),
+                                                        "zone": pc.get("zone"), "by": pc.get("by")}})
+    return await apply_change(payload, source="preset", client=str(body.get("client") or "")[:60])
+
+
+def apply_scene_input(payload: Dict[str, Any], inp: Dict[str, Any], val: Any) -> Dict[str, Any]:
+    """Substitute a user-supplied input value into a scene payload copy."""
+    if val is None or val == "":
+        return payload
+    target = inp.get("target", "")
+    payload = json.loads(json.dumps(payload))
+    try:
+        if target == "duration":
+            for ac in payload.values():
+                if isinstance(ac, dict) and (ac.get("info") or {}).get("state") == "on":
+                    ac.setdefault("info", {})["countDownToOff"] = float(val)
+        elif target == "system.setTemp":
+            for ac in payload.values():
+                if isinstance(ac, dict):
+                    ac.setdefault("info", {})["setTemp"] = float(val)
+        elif target.startswith("zone."):
+            zid = target.split(".")[1]
+            for ac in payload.values():
+                if isinstance(ac, dict):
+                    ac.setdefault("zones", {}).setdefault(zid, {})["setTemp"] = float(val)
+    except Exception:
+        pass
+    return payload
 
 
 # ---- automations ----
@@ -934,23 +1671,69 @@ async def api_automations():
     return {"automations": automations["automations"], "log": automation_log[-50:]}
 
 
+def vacation_rule() -> Dict[str, Any]:
+    """Prebuilt Vacation Mode: enabling it runs all rooms in fan mode (high) for
+    30 minutes, then it disables itself ready for the next trip. No scenes used."""
+    return {"id": "vacation", "name": "Vacation Mode", "prebuilt": True, "enabled": False,
+            "cooldown": 0, "when": {"op": "and", "conditions": []},
+            "actions": [{"type": "vacation"}],
+            "hint": "Turn on to circulate air in every room (fan mode, high) for 30 minutes."}
+
+
 @app.post("/api/automations")
 async def api_save_automation(request: Request):
     body = await request.json()
     aid = body.get("id") or f"a{uuid.uuid4().hex[:8]}"
+    if aid not in automations["automations"] and len(automations["automations"]) >= MAX_ITEMS:
+        return JSONResponse({"ok": False, "error": "limit",
+                             "message": f"Limit of {MAX_ITEMS} automations reached"}, status_code=400)
     body["id"] = aid
+    was_enabled = (automations["automations"].get(aid) or {}).get("enabled", False)
     automations["automations"][aid] = body
     save_json(AUTOMATIONS_F, automations)
     await broadcast({"type": "automations", "payload": automations["automations"]})
+    # Vacation Mode fires the moment it is enabled, then switches itself off
+    if body.get("prebuilt") and body.get("enabled") and not was_enabled:
+        await run_actions(body.get("actions", []))
+        entry = {"t": int(now()), "id": aid, "name": body.get("name", aid), "manual": True}
+        automation_log.append(entry)
+        save_json(AUTOLOG_F, automation_log)
+        await broadcast({"type": "automation", "payload": entry})
+        body["enabled"] = False
+        body["lastRun"] = entry["t"]
+        save_json(AUTOMATIONS_F, automations)
+        await broadcast({"type": "automations", "payload": automations["automations"]})
     return {"ok": True, "id": aid}
 
 
 @app.delete("/api/automations/{aid}")
 async def api_delete_automation(aid: str):
-    automations["automations"].pop(aid, None)
+    a = automations["automations"].pop(aid, None)
+    if a:
+        trash.setdefault("automations", {})[aid] = dict(a, deletedAt=now())
+        save_json(TRASH_F, trash)
+    if aid == "vacation":
+        config["vacationRemoved"] = True
+        save_json(CONFIG_F, config)
     save_json(AUTOMATIONS_F, automations)
     await broadcast({"type": "automations", "payload": automations["automations"]})
     return {"ok": True}
+
+
+@app.post("/api/automations/vacation/install")
+async def api_vacation_install():
+    if "vacation" in automations["automations"]:
+        return {"ok": True, "id": "vacation", "existing": True}
+    if len(automations["automations"]) >= MAX_ITEMS:
+        return JSONResponse({"ok": False, "error": "limit"}, status_code=400)
+    automations["automations"]["vacation"] = vacation_rule()
+    trash.get("automations", {}).pop("vacation", None)
+    config["vacationRemoved"] = False
+    save_json(AUTOMATIONS_F, automations)
+    save_json(TRASH_F, trash)
+    save_json(CONFIG_F, config)
+    await broadcast({"type": "automations", "payload": automations["automations"]})
+    return {"ok": True, "id": "vacation"}
 
 
 @app.post("/api/automations/{aid}/run")
@@ -964,6 +1747,69 @@ async def api_run_automation(aid: str):
     save_json(AUTOLOG_F, automation_log)
     await broadcast({"type": "automation", "payload": entry})
     return {"ok": True}
+
+
+@app.post("/api/automations/test")
+async def api_test_automation(request: Request):
+    """Dry-run: execute a draft automation's actions without saving the rule."""
+    body = await request.json()
+    actions = body.get("actions") or []
+    await run_actions(actions)
+    entry = {"t": int(now()), "id": "test", "name": body.get("name") or "Test run", "manual": True}
+    automation_log.append(entry)
+    save_json(AUTOLOG_F, automation_log)
+    await broadcast({"type": "automation", "payload": entry})
+    return {"ok": True}
+
+
+# ---- recently deleted (30-day retention) ----
+
+@app.get("/api/trash")
+async def api_trash():
+    purge_trash()
+    return trash
+
+
+@app.post("/api/trash/restore")
+async def api_trash_restore(request: Request):
+    body = await request.json()
+    kind, tid = body.get("kind"), str(body.get("id") or "")
+    if kind not in ("presets", "automations"):
+        return JSONResponse({"ok": False, "error": "bad kind"}, status_code=400)
+    item = trash.get(kind, {}).pop(tid, None)
+    if not item:
+        return JSONResponse({"ok": False, "error": "not found"}, status_code=404)
+    item.pop("deletedAt", None)
+    store = presets["presets"] if kind == "presets" else automations["automations"]
+    if len(store) >= MAX_ITEMS:
+        trash[kind][tid] = dict(item, deletedAt=now())
+        return JSONResponse({"ok": False, "error": "limit",
+                             "message": f"Limit of {MAX_ITEMS} reached — delete something first"}, status_code=400)
+    store[tid] = item
+    if kind == "presets":
+        save_json(PRESETS_F, presets)
+        await broadcast({"type": "presets", "payload": presets})
+    else:
+        if tid == "vacation":
+            config["vacationRemoved"] = False
+            save_json(CONFIG_F, config)
+        save_json(AUTOMATIONS_F, automations)
+        await broadcast({"type": "automations", "payload": automations["automations"]})
+    save_json(TRASH_F, trash)
+    return {"ok": True}
+
+
+@app.delete("/api/trash/{kind}/{tid}")
+async def api_trash_delete(kind: str, tid: str):
+    if kind in ("presets", "automations"):
+        trash.get(kind, {}).pop(tid, None)
+        save_json(TRASH_F, trash)
+    return {"ok": True}
+
+
+@app.get("/api/activity")
+async def api_activity():
+    return {"activity": activity[-200:]}
 
 
 # ---- history / analytics ----
@@ -1097,21 +1943,26 @@ def estimate_kw(ac: Dict[str, Any], spec: Dict[str, Any]) -> float:
 
 def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
     """Trapezoidal integration of estimated power over samples.
-    Returns (kwh, buckets, day_map, zone_energy). Averaging consecutive power
-    estimates tracks compressor ramping far better than step-holding each sample.
-    zone_energy splits each interval's energy evenly across the rooms that were
-    open during it (energy with no open rooms stays unattributed system draw)."""
+    Returns (kwh, buckets, day_map, zone_energy, cost_info).
+    - kwh is the AC's estimated consumption; cost uses grid import = max(0, draw − solar)
+      priced at the time-of-use rate effective at each interval's midpoint.
+    - zone_energy splits each interval's energy evenly across the rooms open during it.
+    - cost_info: {total, byDay, zoneCost, solarKwh, solarUsedKwh}."""
     kwh = 0.0
     buckets: Dict[int, Dict[str, Any]] = {}
     day_map: Dict[str, float] = {}
+    day_cost: Dict[str, float] = {}
     zone_kwh: Dict[str, float] = {}
+    zone_cost: Dict[str, float] = {}
     zone_buckets: Dict[str, Dict[int, float]] = {}
-    prev_t, prev_kw, prev_open = None, None, []
+    total_cost = solar_kwh = solar_used = 0.0
+    prev_t, prev_kw, prev_open, prev_solar = None, None, [], 0.0
     for r in rows:
         ac = next(iter((r.get("ac") or {}).values()), None)
         if not ac:
             continue
         kw = estimate_kw(ac, spec)
+        sw = float(r.get("solar") or 0) / 1000.0
         info = ac.get("info") or ac
         on = 1 if info.get("state") == "on" else 0
         open_ids = [zid for zid, z in (ac.get("zones") or {}).items()
@@ -1119,131 +1970,239 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
         if prev_t is not None:
             dt = min(r["t"] - prev_t, 180)
             if dt > 0:
-                e = (prev_kw + kw) / 2.0 * dt / 3600.0
+                mid = (prev_t + r["t"]) / 2.0
+                rate, _period = rate_at(mid)
+                avg_kw = (prev_kw + kw) / 2.0
+                avg_solar = (prev_solar + sw) / 2.0
+                e = avg_kw * dt / 3600.0
+                grid_e = max(0.0, avg_kw - avg_solar) * dt / 3600.0
+                c = grid_e * rate
                 kwh += e
+                total_cost += c
+                solar_kwh += avg_solar * dt / 3600.0
+                solar_used += min(avg_kw, avg_solar) * dt / 3600.0
                 day = datetime.fromtimestamp(r["t"]).date().isoformat()
                 day_map[day] = day_map.get(day, 0.0) + e
+                day_cost[day] = day_cost.get(day, 0.0) + c
                 if hourly:
                     key = int(r["t"] // 3600 * 3600)
                     label = datetime.fromtimestamp(key).strftime("%H:%M")
                 else:
                     key = int(datetime.fromtimestamp(r["t"]).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
                     label = datetime.fromtimestamp(key).strftime("%d %b")
-                b = buckets.setdefault(key, {"label": label, "t": key, "kwh": 0.0, "on": 0, "n": 0})
+                b = buckets.setdefault(key, {"label": label, "t": key, "kwh": 0.0, "cost": 0.0, "on": 0, "n": 0})
                 b["kwh"] += e
+                b["cost"] += c
                 b["on"] += on
                 b["n"] += 1
                 if prev_open:
                     share = e / len(prev_open)
+                    cshare = c / len(prev_open)
                     for zid in prev_open:
                         zone_kwh[zid] = zone_kwh.get(zid, 0.0) + share
+                        zone_cost[zid] = zone_cost.get(zid, 0.0) + cshare
                         zb = zone_buckets.setdefault(zid, {})
                         zb[key] = zb.get(key, 0.0) + share
-        prev_t, prev_kw, prev_open = r["t"], kw, open_ids
-    return kwh, buckets, day_map, {"kwh": zone_kwh, "buckets": zone_buckets}
+        prev_t, prev_kw, prev_open, prev_solar = r["t"], kw, open_ids, sw
+    return (kwh, buckets, day_map,
+            {"kwh": zone_kwh, "buckets": zone_buckets, "cost": zone_cost},
+            {"total": total_cost, "byDay": day_cost, "solarKwh": solar_kwh, "solarUsedKwh": solar_used})
 
 
-def day_energy_map(days: int = 15) -> Dict[str, float]:
+def day_energy_map(days: int = 15):
+    """(kwh_by_day, cost_by_day) — cost is TOU- and solar-aware."""
     spec = model_spec()
     rows = read_history(24 * days, 200000)
-    _, _, dm, _ = integrate(rows, spec, False)
-    return dm
+    _, _, dm, _, ci = integrate(rows, spec, False)
+    return dm, ci["byDay"]
 
 
 @app.get("/api/cost")
 async def api_cost(hours: float = 24, date: Optional[str] = None):
     spec = model_spec()
-    rate = float(config.get("rate", RATE) or RATE)
+    rate, period = rate_at(now())
     rows = read_history(hours, 100000, date)
     hourly = bool(date) or hours <= 48
-    kwh, buckets, by_day, zone_energy = integrate(rows, spec, hourly)
+    kwh, buckets, by_day, zone_energy, ci = integrate(rows, spec, hourly)
     series = [{"label": b["label"], "t": b["t"], "kwh": round(b["kwh"], 3),
-               "cost": round(b["kwh"] * rate, 2),
+               "cost": round(b["cost"], 2),
                "onFrac": round(b["on"] / b["n"], 2) if b["n"] else 0}
               for _, b in sorted(buckets.items())]
     bucket_keys = sorted(buckets.keys())
     rooms = {
         zid: {
-            "kwh": round(zk, 3), "cost": round(zk * rate, 2),
+            "kwh": round(zk, 3), "cost": round(zone_energy["cost"].get(zid, 0.0), 2),
             "series": [{"t": k, "cost": round(zone_energy["buckets"].get(zid, {}).get(k, 0.0) * rate, 3)}
                        for k in bucket_keys],
         }
         for zid, zk in zone_energy["kwh"].items()
     }
-    # historical comparison (independent of selected range)
-    dm = day_energy_map(15)
-    today = date_today = datetime.now().date()
+    # historical comparison (independent of selected range) — kWh AND cost
+    dm, dc = day_energy_map(15)
+    today = datetime.now().date()
     yest = today - timedelta(days=1)
     t_kwh = dm.get(today.isoformat(), 0.0)
     y_kwh = dm.get(yest.isoformat(), 0.0)
+    t_cost = dc.get(today.isoformat(), 0.0)
+    y_cost = dc.get(yest.isoformat(), 0.0)
     week = sum(v for d, v in dm.items() if (today - datetime.fromisoformat(d).date()).days < 7)
     lastweek = sum(v for d, v in dm.items() if 7 <= (today - datetime.fromisoformat(d).date()).days < 14)
+    week_cost = sum(v for d, v in dc.items() if (today - datetime.fromisoformat(d).date()).days < 7)
+    lastweek_cost = sum(v for d, v in dc.items() if 7 <= (today - datetime.fromisoformat(d).date()).days < 14)
     earliest = min((datetime.fromisoformat(d).date() for d in dm), default=today)
     week_available = (today - earliest).days >= 7
     def pct(cur, prev):
         return round((cur - prev) / prev * 100, 1) if prev > 0.01 else None
     live_ac = next(iter((RT.state.get("aircons") or {}).values()), None)
     current_w = round(estimate_kw(live_ac, spec) * 1000) if live_ac else 0
+    sw = solar_w()
+    # daily supply charge applies once per calendar day covered by the range
+    supply = float((config.get("tou") or {}).get("supply", 0) or 0) if config.get("tariffMode") == "tou" else 0.0
+    n_days = len(by_day) if not hourly else (1 if by_day else 0)
+    supply_cost = round(supply * n_days, 2)
     return {
-        "rate": rate, "kwh": round(kwh, 3), "cost": round(kwh * rate, 2),
+        "rate": rate, "period": period, "tariff": tariff_summary(),
+        "kwh": round(kwh, 3), "cost": round(ci["total"], 2),
+        "supplyCost": supply_cost,
         "currentW": current_w, "model": config.get("model", "myair5_medium"),
         "customKw": config.get("customKw", 3.0),
         "models": [{"id": m["id"], "label": m["label"]} for m in MODELS],
-        "days": [{"date": d, "kwh": round(v, 3), "cost": round(v * rate, 2)} for d, v in sorted(by_day.items())],
+        "solar": {"enabled": bool((config.get("solar") or {}).get("enabled")),
+                  "ok": RT.solar.get("ok", False), "w": round(sw),
+                  "kwh": round(ci["solarKwh"], 3), "usedKwh": round(ci["solarUsedKwh"], 3),
+                  "coverage": round(min(1.0, ci["solarUsedKwh"] / kwh) * 100) if kwh > 0.01 else 0},
+        "days": [{"date": d, "kwh": round(v, 3), "cost": round(ci["byDay"].get(d, 0.0), 2)}
+                 for d, v in sorted(by_day.items())],
         "series": series, "hourly": hourly, "rooms": rooms,
         "hours": hours, "date": date,
-        "todayCost": round(t_kwh * rate, 2), "todayKwh": round(t_kwh, 3),
+        "todayCost": round(t_cost, 2), "todayKwh": round(t_kwh, 3),
         "compare": {
             "todayKwh": round(t_kwh, 2), "yesterdayKwh": round(y_kwh, 2),
+            "todayCost": round(t_cost, 2), "yesterdayCost": round(y_cost, 2),
             "todayVsYesterday": pct(t_kwh, y_kwh),
             "weekKwh": round(week, 2), "lastWeekKwh": round(lastweek, 2),
+            "weekCost": round(week_cost, 2), "lastWeekCost": round(lastweek_cost, 2),
             "weekVsLastWeek": pct(week, lastweek) if week_available else None,
             "weekAvailable": week_available,
         },
         "budget": {"daily": float(config.get("budgetDaily", 0) or 0),
                    "action": config.get("budgetAction", "escalate"),
-                   "spent": round(t_kwh * rate, 2), "stage": RT.budget_stage},
+                   "spent": RT.budget_info.get("spent", round(t_cost, 2)), "stage": RT.budget_stage,
+                   "rooms": RT.budget_info.get("rooms", {}),
+                   "pinGeneral": bool(config.get("pinBudget")), "pinRooms": bool(config.get("pinRooms"))},
     }
 
 
+def pin_hash(pin: str) -> str:
+    return hashlib.sha256(("betterair:" + str(pin)).encode()).hexdigest()
+
+
+def pin_ok(scope: str, pin: Any) -> bool:
+    stored = config.get("pinBudget" if scope == "general" else "pinRooms", "")
+    if not stored:
+        return True
+    return pin_hash(pin or "") == stored
+
+
 async def budget_loop() -> None:
-    """Daily spend guard: warn / restrict to Low / escalate warn->low->off."""
+    """Daily spend guard (general) + per-room budgets running simultaneously.
+    General: warn / restrict to Low / escalate warn->low->off.
+    Room: at warn% switch the room to airflow control, step airflow down in 5%
+    increments as spend climbs to 100%, then close + lock the room until override."""
     while True:
         await asyncio.sleep(AUTOMATION_TICK)
         try:
             budget = float(config.get("budgetDaily", 0) or 0)
             action = config.get("budgetAction", "escalate")
+            room_budgets = config.get("roomBudgets") or {}
             today = date.today().isoformat()
             if RT.budget_day != today:
                 RT.budget_day = today
                 RT.budget_stage = 0
-            if budget <= 0 or not RT.state.get("aircons"):
-                if RT.budget_stage:
-                    RT.budget_stage = 0
-                    await broadcast({"type": "budget", "payload": {"spent": 0, "budget": budget, "stage": 0, "action": action}})
+                for zid, st in list(room_budget_state.items()):
+                    if st.get("day") != today:
+                        room_budget_state[zid] = {"day": today, "stage": 0, "locked": False,
+                                                  "airflow": None, "override": False}
+                save_json(RBS_F, room_budget_state)
+            if not RT.state.get("aircons"):
                 continue
-            rate = float(config.get("rate", RATE) or RATE)
             rows = read_history(24, 100000, today)
-            kwh, _, _, _ = integrate(rows, model_spec(), True)
-            spent = kwh * rate
-            if action == "warn":
-                thresholds = [(1.0, 1)]
-            elif action == "low":
-                thresholds = [(1.0, 2)]
-            else:
-                thresholds = [(1.0, 1), (1.2, 2), (1.5, 3)]
-            stage = 0
-            for mult, st in thresholds:
-                if spent >= budget * mult:
-                    stage = st
-            if stage > RT.budget_stage:
-                RT.budget_stage = stage
-                if stage >= 2:
-                    await apply_change({"ac1": {"info": {"fan": "low"}}}, source="budget")
-                if stage >= 3:
-                    await apply_change({"ac1": {"info": {"state": "off"}}}, source="budget")
+            _, _, _, ze, ci = integrate(rows, model_spec(), True)
+            spent = ci["total"]
+            # ---- general budget ----
+            if budget > 0:
+                if action == "warn":
+                    thresholds = [(1.0, 1)]
+                elif action == "low":
+                    thresholds = [(1.0, 2)]
+                else:
+                    thresholds = [(1.0, 1), (1.2, 2), (1.5, 3)]
+                stage = 0
+                for mult, st in thresholds:
+                    if spent >= budget * mult:
+                        stage = st
+                if stage > RT.budget_stage:
+                    RT.budget_stage = stage
+                    if stage >= 2:
+                        await apply_change({"ac1": {"info": {"fan": "low"}}}, source="budget")
+                    if stage >= 3:
+                        await apply_change({"ac1": {"info": {"state": "off"}}}, source="budget")
+            elif RT.budget_stage:
+                RT.budget_stage = 0
+            # ---- per-room budgets ----
+            ac_id, ac = primary_ac() or (None, None)
+            zones = (ac or {}).get("zones") or {}
+            room_info: Dict[str, Any] = {}
+            for zid, rb in room_budgets.items():
+                daily = float(rb.get("daily", 0) or 0)
+                z = zones.get(zid)
+                if daily <= 0 or not z:
+                    continue
+                st = room_budget_state.setdefault(zid, {"day": today, "stage": 0, "locked": False,
+                                                        "airflow": None, "override": False})
+                if st.get("day") != today:
+                    st.update(day=today, stage=0, locked=False, airflow=None, override=False)
+                zspent = ze["cost"].get(zid, 0.0)
+                pct = zspent / daily * 100.0
+                warn = float(rb.get("warn", 70) or 70)
+                name = z.get("name", zid)
+                if st.get("override"):
+                    room_info[zid] = {"spent": round(zspent, 2), "daily": daily, "pct": round(pct),
+                                      "stage": st.get("stage", 0), "locked": False, "override": True}
+                    continue
+                if pct >= warn and st.get("stage", 0) == 0 and z.get("state") == "open":
+                    st["stage"] = 1
+                    st["airflow"] = int(z.get("value", 100) or 100)
+                    await broadcast({"type": "roombudget", "payload": {
+                        "zone": zid, "name": name, "event": "warn", "spent": round(zspent, 2),
+                        "daily": daily, "pct": round(pct), "warn": warn}})
+                    await log_activity(f"{name} budget at {round(pct)}% — switching to airflow control", "Budget guard")
+                if st.get("stage", 0) >= 1 and z.get("state") == "open":
+                    base = st.get("airflow") or 100
+                    frac = min(1.0, max(0.0, (pct - warn) / max(1.0, 100.0 - warn)))
+                    target = max(5, int(round((base - (base - 5) * frac) / 5.0)) * 5)
+                    cur = int(z.get("value", 100) or 100)
+                    if pct >= 100 and cur <= 5:
+                        st["stage"] = 3
+                        st["locked"] = True
+                        await apply_change({ac_id: {"zones": {zid: {"state": "close"}}}}, source="budget")
+                        await broadcast({"type": "roombudget", "payload": {
+                            "zone": zid, "name": name, "event": "off", "spent": round(zspent, 2),
+                            "daily": daily, "pct": round(pct)}})
+                        await log_activity(f"{name} closed — room budget reached (${zspent:.2f} of ${daily:.2f})", "Budget guard")
+                    elif target < cur:
+                        # Airflow-mode enforcement per user request: damper commands take
+                        # over from set-temperature control while the budget is exceeded.
+                        st["stage"] = max(st.get("stage", 0), 2)
+                        await apply_change({ac_id: {"zones": {zid: {"value": target}}}}, source="budget")
+                room_info[zid] = {"spent": round(zspent, 2), "daily": daily, "pct": round(pct),
+                                  "stage": st.get("stage", 0), "locked": bool(st.get("locked")),
+                                  "airflow": st.get("airflow"), "override": bool(st.get("override"))}
+            save_json(RBS_F, room_budget_state)
+            RT.budget_info = {"spent": round(spent, 2), "rooms": room_info}
             await broadcast({"type": "budget", "payload": {
-                "spent": round(spent, 2), "budget": budget, "stage": RT.budget_stage, "action": action}})
+                "spent": round(spent, 2), "budget": budget, "stage": RT.budget_stage,
+                "action": action, "rooms": room_info}})
         except Exception:
             continue
 
@@ -1261,6 +2220,580 @@ async def api_geolocate():
     except Exception:
         pass
     return {"ok": False}
+
+
+# ---------------------------------------------------------------------------
+# Cool-down / heat-up rates from the minute logs (Insights + pre-conditioning)
+# ---------------------------------------------------------------------------
+
+def compute_cool_rates(days: int = 14) -> Dict[str, Any]:
+    if RT.cool_cache["data"] and now() - RT.cool_cache["t"] < 600:
+        return RT.cool_cache["data"]
+    rows = read_history(24 * days, 400000)
+    stats: Dict[str, Dict[str, List[float]]] = {}
+    sessions: Dict[str, Dict[str, int]] = {}
+    prev: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        ac = next(iter((r.get("ac") or {}).values()), None)
+        if not ac:
+            prev = {}
+            continue
+        info = ac.get("info") or ac
+        on = info.get("state") == "on"
+        mode = info.get("mode")
+        key = "cool" if mode in ("cool", "dry") else "heat" if mode == "heat" else None
+        cur: Dict[str, Dict[str, Any]] = {}
+        for zid, z in (ac.get("zones") or {}).items():
+            m = z.get("m")
+            qualifies = bool(on and key and z.get("open") == 1 and m and m > 0)
+            p = prev.get(zid)
+            counted = False
+            if qualifies and p and p["qualifies"] and p["mode"] == key:
+                dt = r["t"] - p["t"]
+                if 30 <= dt <= 150:
+                    per_min = (float(m) - p["m"]) / (dt / 60.0)
+                    if (key == "cool" and per_min < -0.005) or (key == "heat" and per_min > 0.005):
+                        stats.setdefault(zid, {}).setdefault(key, []).append(abs(per_min))
+                        counted = True
+                        if not p.get("counted"):   # start of a new cooling run
+                            sessions.setdefault(zid, {}).setdefault(key, 0)
+                            sessions[zid][key] += 1
+            cur[zid] = {"t": r["t"], "m": float(m or 0), "mode": key,
+                        "qualifies": qualifies, "counted": counted}
+        prev = cur
+    out: Dict[str, Any] = {"zones": {}, "days": days}
+    for zid, modes in stats.items():
+        entry: Dict[str, Any] = {}
+        for key, samples in modes.items():
+            samples.sort()
+            med = samples[len(samples) // 2]
+            n_sess = sessions.get(zid, {}).get(key, 0)
+            entry[key] = {"rate": round(med, 3), "minutes": len(samples), "sessions": n_sess,
+                          "sufficient": len(samples) >= 20 and n_sess >= 3}
+        out["zones"][zid] = entry
+    cooled = [(zid, e["cool"]["rate"]) for zid, e in out["zones"].items()
+              if e.get("cool", {}).get("sufficient")]
+    if cooled:
+        out["fastest"] = max(cooled, key=lambda x: x[1])[0]
+        out["slowest"] = min(cooled, key=lambda x: x[1])[0]
+    RT.cool_cache.update(t=now(), data=out)
+    return out
+
+
+@app.get("/api/coolrates")
+async def api_coolrates():
+    return compute_cool_rates()
+
+
+# ---------------------------------------------------------------------------
+# Pre-cool / pre-heat scheduling ("Bedroom at 22° by 10pm")
+# ---------------------------------------------------------------------------
+
+def precool_jobs() -> List[Dict[str, Any]]:
+    jobs = []
+    for aid, rule in automations["automations"].items():
+        pc = rule.get("precool") or {}
+        if rule.get("enabled", True) and pc.get("enabled"):
+            jobs.append(dict(pc, key=f"a:{aid}", name=rule.get("name", "Automation"), daily=True))
+    for pid, pc in (precool_state.get("scenes") or {}).items():
+        if pid in presets["presets"]:
+            jobs.append(dict(pc, key=f"s:{pid}", name=pc.get("name", "Scene"), daily=False))
+    return jobs
+
+
+async def precool_loop() -> None:
+    while True:
+        await asyncio.sleep(20)
+        try:
+            if not RT.state.get("aircons"):
+                continue
+            ac_id, ac = primary_ac() or (None, None)
+            zones = (ac or {}).get("zones") or {}
+            info = (ac or {}).get("info") or {}
+            rates = compute_cool_rates()
+            today = date.today().isoformat()
+            jobs = precool_jobs()
+            active_keys = {j["key"] for j in jobs}
+            for k in list(precool_state.get("jobs", {})):
+                if k not in active_keys:
+                    precool_state["jobs"].pop(k, None)
+            for job in jobs:
+                key = job["key"]
+                st = precool_state.setdefault("jobs", {}).setdefault(key, {})
+                if st.get("day") != today:
+                    st.clear()
+                    st.update(day=today, started=False, done=False, notified=False)
+                if st.get("done"):
+                    continue
+                zid = job.get("zone")
+                z = zones.get(zid)
+                if not z or z.get("type", 0) == 0:
+                    continue
+                mode = job.get("mode", "cool")
+                target = float(job.get("temp", 22))
+                cur = float(z.get("measuredTemp") or 0)
+                if cur <= 0:
+                    continue
+                rinfo = (rates.get("zones", {}).get(zid) or {}).get(mode) or {}
+                if not rinfo.get("sufficient"):
+                    if not st.get("notified"):
+                        st["notified"] = True
+                        await broadcast({"type": "precool", "payload": {
+                            "event": "nodata", "name": job.get("name"), "zone": zid,
+                            "name2": zone_display(zid)}})
+                    continue
+                rate = float(rinfo["rate"])  # °C per minute
+                by = _hhmm(job.get("by", "22:00"))
+                by_dt = datetime.now().replace(hour=by // 60, minute=by % 60, second=0, microsecond=0)
+                by_ts = by_dt.timestamp()
+                if by_ts < now() - 60:
+                    if job.get("daily"):
+                        by_ts += 86400
+                    else:
+                        # one-shot scene whose target time already passed today
+                        if st.get("started"):
+                            pass
+                        else:
+                            precool_state.get("scenes", {}).pop(key.split(":", 1)[1], None)
+                            save_json(PRECOOL_F, precool_state)
+                            continue
+                gap = (cur - target) if mode == "cool" else (target - cur)
+                needed_min = max(0.0, gap / max(rate, 0.005))
+                start_at = by_ts - needed_min * 60
+                st.update(startAt=start_at, neededMin=round(needed_min, 1), rate=rate,
+                          zone=zid, temp=target, by=job.get("by"), mode=mode, name=job.get("name"))
+                if not st.get("started") and now() >= start_at:
+                    st["started"] = True
+                    payload: Dict[str, Any] = {ac_id: {
+                        "info": {"state": "on", "mode": mode},
+                        "zones": {zid: {"state": "open", "setTemp": target}}}}
+                    if job.get("fan"):
+                        payload[ac_id]["info"]["fan"] = job["fan"]
+                    if z.get("number") == info.get("myZone"):
+                        payload[ac_id]["info"]["setTemp"] = target
+                    await apply_change(payload, source="precool")
+                    await broadcast({"type": "precool", "payload": {
+                        "event": "start", "name": job.get("name"), "zone": zid,
+                        "name2": zone_display(zid), "temp": target, "by": job.get("by"),
+                        "neededMin": round(needed_min)}})
+                if st.get("started"):
+                    reached = cur <= target + 0.3 if mode == "cool" else cur >= target - 0.3
+                    if reached:
+                        st["done"] = True
+                        await broadcast({"type": "precool", "payload": {
+                            "event": "ready", "name": job.get("name"), "zone": zid,
+                            "name2": zone_display(zid), "temp": target}})
+                        if not job.get("daily"):
+                            precool_state.get("scenes", {}).pop(key.split(":", 1)[1], None)
+            save_json(PRECOOL_F, precool_state)
+        except Exception:
+            continue
+
+
+# ---------------------------------------------------------------------------
+# Monthly report card (previous month, available for the first 3 days)
+# ---------------------------------------------------------------------------
+
+def read_month(month: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for folder in (LOGS, LOGS / "archive"):
+        for f in sorted(folder.glob(f"temps-{month}-*.jsonl")):
+            try:
+                with open(f, "r", encoding="utf-8") as fh:
+                    for line in fh:
+                        try:
+                            rows.append(json.loads(line))
+                        except Exception:
+                            continue
+            except Exception:
+                continue
+    rows.sort(key=lambda r: r.get("t", 0))
+    return rows
+
+
+def generate_report(month: str) -> Optional[Dict[str, Any]]:
+    rows = read_month(month)
+    if len(rows) < 60:
+        return None
+    spec = model_spec()
+    kwh, buckets, by_day, ze, ci = integrate(rows, spec, False)
+    supply = float((config.get("tou") or {}).get("supply", 0) or 0) if config.get("tariffMode") == "tou" else 0.0
+    n_days = len(by_day)
+    total_cost = ci["total"] + supply * n_days
+    rooms = sorted(ze["kwh"].items(), key=lambda kv: -kv[1])
+    busiest = rooms[0] if rooms else None
+    on_minutes = sum(b["on"] for b in buckets.values())
+    peak_day = max(by_day.items(), key=lambda kv: ci["byDay"].get(kv[0], 0)) if by_day else None
+    rates = compute_cool_rates()
+    window_events = sum(1 for a in activity if "open window" in a.get("text", "")
+                        and datetime.fromtimestamp(a["t"]).strftime("%Y-%m") == month)
+    budget = float(config.get("budgetDaily", 0) or 0)
+    exceed_days = sum(1 for d, c in ci["byDay"].items() if budget > 0 and c > budget) if budget else 0
+    coverage = round(min(1.0, ci["solarUsedKwh"] / kwh) * 100) if kwh > 0.01 else 0
+    tips: List[str] = []
+    if coverage >= 15:
+        tips.append(f"Solar covered {coverage}% of your aircon's energy — run cooling midday to lean on it more.")
+    if busiest and kwh > 0.01 and busiest[1] / kwh > 0.35:
+        tips.append(f"{zone_display(busiest[0])} used {round(busiest[1] / kwh * 100)}% of the energy — a room budget could keep it in check.")
+    if rates.get("fastest"):
+        tips.append(f"{zone_display(rates['fastest'])} cools fastest — pre-cool it just minutes before you need it.")
+    if window_events:
+        tips.append(f"The window guard closed rooms {window_events}× after sudden warm-ups — check seals and open windows.")
+    if exceed_days:
+        tips.append(f"The daily budget was exceeded on {exceed_days} day{'s' if exceed_days > 1 else ''}.")
+    if not tips:
+        tips.append("Steady month! Keep targets at 24° or higher in summer to trim costs further.")
+    d = datetime.strptime(month + "-01", "%Y-%m-%d")
+    return {
+        "month": month, "label": d.strftime("%B %Y"), "generatedAt": int(now()),
+        "kwh": round(kwh, 1), "cost": round(total_cost, 2), "runningCost": round(ci["total"], 2),
+        "supplyCost": round(supply * n_days, 2), "days": n_days,
+        "avgDaily": round(total_cost / n_days, 2) if n_days else 0,
+        "busiest": {"zone": busiest[0], "name": zone_display(busiest[0]),
+                    "kwh": round(busiest[1], 1), "cost": round(ze["cost"].get(busiest[0], 0), 2),
+                    "share": round(busiest[1] / kwh * 100) if kwh > 0.01 else 0} if busiest else None,
+        "rooms": [{"zone": zid, "name": zone_display(zid), "kwh": round(v, 1),
+                   "cost": round(ze["cost"].get(zid, 0), 2)} for zid, v in rooms],
+        "solar": {"kwh": round(ci["solarKwh"], 1), "usedKwh": round(ci["solarUsedKwh"], 1), "coverage": coverage},
+        "runtimeH": round(on_minutes / 60.0, 1),
+        "peakDay": {"date": peak_day[0], "cost": round(ci["byDay"].get(peak_day[0], 0), 2)} if peak_day else None,
+        "cool": {"fastest": rates.get("fastest"), "slowest": rates.get("slowest"),
+                 "fastestName": zone_display(rates["fastest"]) if rates.get("fastest") else None,
+                 "slowestName": zone_display(rates["slowest"]) if rates.get("slowest") else None},
+        "windowEvents": window_events, "budgetExceedDays": exceed_days, "tips": tips,
+    }
+
+
+def report_available() -> Optional[Dict[str, Any]]:
+    """The previous month's report is open for the first 3 days of the month."""
+    today = date.today()
+    first = today.replace(day=1)
+    if (today - first).days >= 3:
+        return None
+    prev = (first - timedelta(days=1)).strftime("%Y-%m")
+    return reports.get(prev)
+
+
+async def report_loop() -> None:
+    while True:
+        try:
+            prev = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+            if prev not in reports:
+                rep = generate_report(prev)
+                if rep:
+                    reports[prev] = rep
+                    save_json(REPORTS_F, reports)
+            rep = report_available()
+            if rep and RT.report_notified != rep["month"]:
+                RT.report_notified = rep["month"]
+                await broadcast({"type": "report", "payload": {"month": rep["month"], "label": rep["label"]}})
+        except Exception:
+            pass
+        await asyncio.sleep(300)
+
+
+@app.get("/api/report")
+async def api_report():
+    rep = report_available()
+    if not rep:
+        return {"available": False}
+    expires = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0) + timedelta(days=3)
+    return {"available": True, "report": rep, "expiresAt": expires.timestamp()}
+
+
+# ---------------------------------------------------------------------------
+# Watchdog: restart stalled loops / recover after client drop-offs
+# ---------------------------------------------------------------------------
+
+LOOP_FACTORIES: Dict[str, Any] = {}
+
+
+async def watchdog_loop() -> None:
+    while True:
+        await asyncio.sleep(15)
+        try:
+            for name, factory in LOOP_FACTORIES.items():
+                task = RT.tasks.get(name)
+                if task is None or task.done():
+                    if task is not None:
+                        await log_activity(f"Watchdog restarted {name} (loop had stopped)", "Watchdog")
+                    RT.tasks[name] = asyncio.create_task(factory())
+            stale = RT.connected and not RT.discovering and now() - RT.last_poll > 45
+            dropped = RT.had_clients and not RT.clients and now() - RT.last_poll > 20
+            if stale or dropped:
+                await log_activity("Watchdog reinitialising polling — no fresh data", "Watchdog")
+                t = RT.tasks.get("poll")
+                if t:
+                    t.cancel()
+                RT.tasks["poll"] = asyncio.create_task(poll_loop())
+                RT.fail_count = 0
+                if not RT.discovering:
+                    asyncio.create_task(ensure_connection())
+        except Exception:
+            continue
+
+
+# ---------------------------------------------------------------------------
+# Config backup / restore (+ clean PDF report, pure Python — no dependencies)
+# ---------------------------------------------------------------------------
+
+def backup_data(include_logs: bool = False) -> Dict[str, Any]:
+    out: Dict[str, Any] = {
+        "app": "BetterAir", "version": 2, "exportedAt": int(now()),
+        "config": config, "presets": presets, "automations": automations,
+        "ui": ui_prefs, "roomTimers": room_timers, "trash": trash,
+        "reports": reports, "activity": activity[-500:], "precool": precool_state,
+        "roomBudgetState": room_budget_state,
+    }
+    if include_logs:
+        logs: Dict[str, List] = {}
+        for folder in (LOGS, LOGS / "archive"):
+            for f in sorted(folder.glob("temps-*.jsonl")):
+                rows = []
+                try:
+                    with open(f, "r", encoding="utf-8") as fh:
+                        for line in fh:
+                            try:
+                                rows.append(json.loads(line))
+                            except Exception:
+                                continue
+                except Exception:
+                    continue
+                logs[f.name] = rows
+        out["logs"] = logs
+    return out
+
+
+@app.get("/api/backup")
+async def api_backup(logs: int = 0):
+    data = backup_data(bool(logs))
+    return JSONResponse(data, headers={
+        "Content-Disposition": f"attachment; filename=betterair-backup-{date.today().isoformat()}.json"})
+
+
+@app.post("/api/restore")
+async def api_restore(request: Request):
+    global config, presets, automations, ui_prefs, room_timers, trash, reports, precool_state, room_budget_state
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False, "error": "invalid JSON"}, status_code=400)
+    if body.get("app") != "BetterAir" or "config" not in body:
+        return JSONResponse({"ok": False, "error": "not a BetterAir backup"}, status_code=400)
+    keep_ip = config.get("device_ip", "")
+    config.clear(); config.update(body.get("config") or {})
+    if keep_ip:
+        config["device_ip"] = keep_ip   # new host keeps its own controller address
+    presets.clear(); presets.update(body.get("presets") or {"presets": {}})
+    automations.clear(); automations.update(body.get("automations") or {"automations": {}})
+    ui_prefs.clear(); ui_prefs.update(body.get("ui") or {"zones": {}})
+    room_timers.clear(); room_timers.update(body.get("roomTimers") or {})
+    trash.clear(); trash.update(body.get("trash") or {"presets": {}, "automations": {}})
+    reports.clear(); reports.update(body.get("reports") or {})
+    precool_state.clear(); precool_state.update(body.get("precool") or {"jobs": {}, "scenes": {}})
+    room_budget_state.clear(); room_budget_state.update(body.get("roomBudgetState") or {})
+    activity.clear(); activity.extend(body.get("activity") or [])
+    for path, obj in ((CONFIG_F, config), (PRESETS_F, presets), (AUTOMATIONS_F, automations),
+                      (UI_F, ui_prefs), (ROOMTIMERS_F, room_timers), (TRASH_F, trash),
+                      (REPORTS_F, reports), (PRECOOL_F, precool_state), (RBS_F, room_budget_state),
+                      (ACTIVITY_F, activity)):
+        save_json(path, obj)
+    for name, rows in (body.get("logs") or {}).items():
+        if not name.startswith("temps-") or not name.endswith(".jsonl"):
+            continue
+        try:
+            with open(LOGS / name, "w", encoding="utf-8") as fh:
+                for row in rows:
+                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        except Exception:
+            continue
+    RT.cool_cache.update(t=0, data=None)
+    await broadcast({"type": "settings", "payload": {"config": config, "ui": ui_prefs}})
+    await broadcast({"type": "presets", "payload": presets})
+    await broadcast({"type": "automations", "payload": automations["automations"]})
+    await broadcast({"type": "restore", "payload": {"ok": True}})
+    await log_activity("Configuration restored from backup", "System")
+    return {"ok": True}
+
+
+def _pdf_escape(s: str) -> str:
+    return s.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
+
+
+def build_pdf(title: str, sections: List[tuple]) -> bytes:
+    """Tiny dependency-free PDF writer: Helvetica text, auto-paginated.
+    sections: list of (heading, [lines])."""
+    pages: List[List[str]] = []
+    cur: List[str] = []
+    y = 742
+
+    def new_page():
+        nonlocal cur, y
+        if cur:
+            pages.append(cur)
+        cur = []
+        y = 742
+
+    def emit(text: str, size: int = 10, bold: bool = False, gap: int = 14):
+        nonlocal y
+        if y < 60:
+            new_page()
+        font = "/F2" if bold else "/F1"
+        cur.append(f"BT {font} {size} Tf 50 {y} Td ({_pdf_escape(text)}) Tj ET")
+        y -= gap
+
+    emit(title, 20, True, 28)
+    emit(f"Generated {datetime.now().strftime('%d %b %Y %H:%M')} · BetterAir backup report", 9, False, 22)
+    for heading, lines in sections:
+        if y < 110:
+            new_page()
+        emit(heading, 13, True, 18)
+        for ln in lines:
+            # crude wrap at ~95 chars
+            while len(ln) > 95:
+                emit(ln[:95], 10, False, 13)
+                ln = ln[95:]
+            emit(ln, 10, False, 13)
+        emit("", 10, False, 8)
+    new_page()
+    objs: List[bytes] = []
+    n_pages = len(pages)
+    # 1 catalog, 2 pages tree, 3 F1, 4 F2, then per page: page obj + content obj
+    kids = " ".join(f"{5 + i * 2} 0 R" for i in range(n_pages))
+    objs.append(b"<< /Type /Catalog /Pages 2 0 R >>")
+    objs.append(f"<< /Type /Pages /Kids [{kids}] /Count {n_pages} >>".encode())
+    objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
+    for i, content in enumerate(pages):
+        stream = "\n".join(content).encode("latin-1", "replace")
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {6 + i * 2} 0 R >>".encode())
+        objs.append(b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream")
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = [0]
+    for i, o in enumerate(objs, 1):
+        offsets.append(out.tell())
+        out.write(f"{i} 0 obj\n".encode() + o + b"\nendobj\n")
+    xref = out.tell()
+    out.write(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode())
+    for off in offsets[1:]:
+        out.write(f"{off:010d} 00000 n \n".encode())
+    out.write(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode())
+    return out.getvalue()
+
+
+@app.get("/api/backup.pdf")
+async def api_backup_pdf():
+    cfg = config
+    sections: List[tuple] = []
+    sections.append(("Home & system", [
+        f"Home name: {cfg.get('homeName', 'MyHome')}",
+        f"Model: {cfg.get('model')}   Rate: ${cfg.get('rate', 0.30):.2f}/kWh   Tariff: {cfg.get('tariffMode', 'flat')}",
+        f"Location: {cfg.get('lat')}, {cfg.get('lon')}",
+        f"Daily budget: ${cfg.get('budgetDaily', 0):.2f} ({cfg.get('budgetAction', 'escalate')})",
+    ]))
+    if cfg.get("tariffMode") == "tou":
+        tou = cfg.get("tou") or {}
+        lines = [f"Peak ${tou.get('peak', 0):.2f} · Shoulder ${tou.get('shoulder', 0):.2f} · Off-peak ${tou.get('offpeak', 0):.2f} per kWh",
+                 f"Daily supply charge: ${tou.get('supply', 0):.2f}"]
+        for w in tou.get("windows") or []:
+            days = ",".join(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][d] for d in w.get("days", []))
+            lines.append(f"{w.get('period')}: {w.get('from')}–{w.get('to')} ({days})")
+        sections.append(("Time-of-use tariff", lines))
+    solar = cfg.get("solar") or {}
+    if solar.get("enabled"):
+        sections.append(("Solar", [f"Brand: {solar.get('brand')}   Inverter: {solar.get('ip')}"]))
+    rb = cfg.get("roomBudgets") or {}
+    if rb:
+        sections.append(("Room budgets", [f"{zone_display(z)}: ${v.get('daily', 0):.2f}/day, warn at {v.get('warn', 70)}%"
+                                          for z, v in rb.items()]))
+    scene_lines = []
+    for pid, p in (presets.get("presets") or {}).items():
+        flags = ", ".join(f for f, on in (("pinned", p.get("pinHome")), ("tablet", p.get("pinTablet")),
+                                          ("local", p.get("local"))) if on)
+        scene_lines.append(f"{p.get('name', pid)} — {p.get('action', 'settings')}"
+                           + (f" · {p.get('duration')} min" if p.get("duration") else "")
+                           + (f" [{flags}]" if flags else ""))
+    sections.append((f"Scenes ({len(scene_lines)})", scene_lines or ["None"]))
+    auto_lines = []
+    for aid, a in (automations.get("automations") or {}).items():
+        conds = a.get("when", {}).get("conditions") or []
+        auto_lines.append(f"{a.get('name', aid)} — {'enabled' if a.get('enabled', True) else 'disabled'}"
+                          + (" · runs once" if a.get("once") else "")
+                          + f" · {len(conds)} condition(s), {len(a.get('actions') or [])} action(s)")
+    sections.append((f"Automations ({len(auto_lines)})", auto_lines or ["None"]))
+    rep = report_available()
+    if rep:
+        sections.append((f"Monthly report — {rep['label']}", [
+            f"Total ${rep['cost']:.2f} · {rep['kwh']} kWh · avg ${rep['avgDaily']:.2f}/day",
+            f"Busiest room: {rep['busiest']['name']} ({rep['busiest']['share']}%)" if rep.get("busiest") else "",
+            f"Solar coverage: {rep['solar']['coverage']}%",
+        ]))
+    pdf = build_pdf("BetterAir — Configuration Report", sections)
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f"attachment; filename=betterair-report-{date.today().isoformat()}.pdf"})
+
+
+# ---------------------------------------------------------------------------
+# Tariff / solar API endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/tariff/retailers")
+async def api_tariff_retailers():
+    return {"retailers": AER_RETAILERS,
+            "note": "QLD, NSW, VIC, SA, TAS and ACT only. WA and NT are not covered."}
+
+
+@app.get("/api/tariff/plans")
+async def api_tariff_plans(retailer: str, postcode: str):
+    if retailer not in [r["id"] for r in AER_RETAILERS]:
+        return JSONResponse({"ok": False, "error": "unknown retailer"}, status_code=400)
+    if not (postcode.isdigit() and len(postcode) == 4):
+        return JSONResponse({"ok": False, "error": "enter a 4-digit postcode"}, status_code=400)
+    try:
+        return await aer_fetch_plans(retailer, postcode)
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"Couldn't reach Energy Made Easy ({str(e)[:80]})"}, status_code=502)
+
+
+@app.get("/api/solar/status")
+async def api_solar_status():
+    return {"config": config.get("solar") or {}, "live": RT.solar,
+            "brands": SOLAR_BRANDS}
+
+
+@app.post("/api/solar/test")
+async def api_solar_test(request: Request):
+    body = await request.json()
+    cfg = dict(config.get("solar") or {}, **(body or {}))
+    try:
+        w = await solar_read_http(cfg)
+        if w is None:
+            w = await solar_read_modbus(cfg)
+        if w is None:
+            return {"ok": False, "error": "No response — check the IP, brand and that local API access is enabled"}
+        return {"ok": True, "w": round(w)}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:140]}
+
+
+@app.post("/api/solar/scan")
+async def api_solar_scan():
+    script = BASE / "scan-inverters.py"
+    if not script.exists():
+        return JSONResponse({"ok": False, "error": "scan-inverters.py missing"}, status_code=500)
+
+    def run():
+        p = subprocess.run([sys.executable, str(script), "--json"],
+                           capture_output=True, text=True, timeout=60)
+        try:
+            return json.loads(p.stdout)
+        except Exception:
+            return {"ok": False, "error": (p.stderr or "scan failed")[:200]}
+    try:
+        return await asyncio.to_thread(run)
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:140]}
 
 
 # ---------------------------------------------------------------------------
@@ -1407,13 +2940,20 @@ async def api_update_check():
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     RT.clients.append(ws)
+    RT.had_clients = True
     try:
         await ws.send_text(json.dumps({"type": "state", "payload": public_state()}, ensure_ascii=False))
         await ws.send_text(json.dumps({"type": "presets", "payload": presets}, ensure_ascii=False))
         await ws.send_text(json.dumps({"type": "automations", "payload": automations["automations"]}, ensure_ascii=False))
         await ws.send_text(json.dumps({"type": "settings", "payload": {"config": config, "ui": ui_prefs}}, ensure_ascii=False))
         while True:
-            await ws.receive_text()  # client pings; ignore content
+            raw = await ws.receive_text()
+            try:
+                m = json.loads(raw)
+                if m.get("type") == "hello":
+                    RT.ws_names[id(ws)] = str(m.get("name") or "")[:60]
+            except Exception:
+                pass  # plain "ping" keepalives
     except WebSocketDisconnect:
         pass
     except Exception:
@@ -1421,6 +2961,7 @@ async def ws_endpoint(ws: WebSocket):
     finally:
         if ws in RT.clients:
             RT.clients.remove(ws)
+        RT.ws_names.pop(id(ws), None)
 
 # ---------------------------------------------------------------------------
 # Static frontend + startup
@@ -1454,16 +2995,26 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.on_event("startup")
 async def startup():
     rotate_logs()
+    purge_trash()
+    # prebuilt Vacation Mode: installed once, off by default; stays deleted if the
+    # user removed it (reinstall any time from Settings)
+    if "vacation" not in automations["automations"] and not config.get("vacationRemoved") \
+            and "vacation" not in trash.get("automations", {}):
+        automations["automations"]["vacation"] = vacation_rule()
+        save_json(AUTOMATIONS_F, automations)
     if RT.demo:
         RT.state = DEMO.tick()
         RT.connected = True
         RT.last_poll = now()
         seed_demo_history()
-    asyncio.create_task(poll_loop())
-    asyncio.create_task(automation_loop())
-    asyncio.create_task(budget_loop())
+    LOOP_FACTORIES.update({
+        "poll": poll_loop, "automations": automation_loop, "budget": budget_loop,
+        "solar": solar_loop, "precool": precool_loop, "reports": report_loop,
+        "watchdog": watchdog_loop, "update": update_loop,
+    })
+    for name, factory in LOOP_FACTORIES.items():
+        RT.tasks[name] = asyncio.create_task(factory())
     await asyncio.to_thread(_git_version)
-    asyncio.create_task(update_loop())
 
 
 def main():

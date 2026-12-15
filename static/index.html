@@ -60,7 +60,15 @@ input,select{font:inherit;color:inherit}
 /* Solid theme-coloured strip behind the status bar. On iOS 26+ installed PWAs
    ignore theme-color / status-bar-style metas; a fixed element at the very top
    (>=6px tall, full width) is what makes the status bar take the app's colour. */
-#statusBar{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),6px);background:var(--bg);z-index:30;pointer-events:none;transition:background .5s ease}
+#statusBar{position:fixed;top:0;left:0;right:0;height:max(env(safe-area-inset-top,0px),6px);background:var(--bg);z-index:30;pointer-events:none;transition:background .5s ease;overflow:hidden}
+/* Same ambient tint as the page top, clipped to the strip, so the status-bar
+   area matches the themed header seamlessly on every iPhone size (the gradient
+   is viewport-relative, so it scales adaptively with the screen). */
+#statusBar::before{content:"";position:absolute;top:0;left:0;width:100%;height:100vh;pointer-events:none;
+  background:
+    radial-gradient(60% 42% at 50% -6%, var(--accent-soft), transparent 70%),
+    radial-gradient(42% 30% at 92% 108%, var(--accent-soft), transparent 70%);
+  transition:background 1s ease;opacity:.9}
 #app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto}
 header{
   display:flex;align-items:center;gap:clamp(6px,2vw,10px);
@@ -707,6 +715,77 @@ body.dash #app{max-width:none}
   #dashRooms{flex:none;height:300px}
   #dashInsights{flex:none;height:340px}
 }
+
+/* ============================= FIXES & NEW COMPONENTS ============================= */
+/* Inline icon buttons that previously had no svg sizing rendered giant X glyphs */
+.tou-row > button svg{width:13px;height:13px}
+.qb svg{width:14px;height:14px;flex:none}
+/* "for X min" timer box: wrap onto a taller row so the stepper never overflows */
+.act-dur{flex-wrap:wrap;row-gap:8px;padding:10px 0 4px}
+.act-dur .nstepper{flex:none}
+/* explanatory subtext: clamp to two lines with an ellipsis */
+.auto-card .when,.auto-card .scene-meta{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---- Reach-by-time row (replaces mode/fan segs when the system is off) ---- */
+#modeFanWrap{display:flex;flex-direction:column;gap:clamp(6px,1.2vh,12px);max-height:260px;opacity:1;overflow:hidden;
+  transition:max-height .55s var(--spring),opacity .35s ease,transform .55s var(--spring)}
+.hero-controls.sys-off #modeFanWrap{max-height:0;opacity:0;transform:translateY(14px) scale(.96);pointer-events:none}
+#reachRow{display:flex;flex-direction:column;gap:8px;max-height:0;opacity:0;overflow:hidden;transform:translateY(-8px);
+  transition:max-height .55s var(--spring),opacity .4s ease .08s,transform .55s var(--spring)}
+.hero-controls.sys-off #reachRow{max-height:220px;opacity:1;transform:none}
+.reach-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reach-lbl{font-size:13px;font-weight:650;color:var(--text2)}
+.reach-step{padding:2px}
+.reach-step button{width:30px;height:30px}
+.reach-step button svg{width:14px;height:14px}
+.reach-step .val{min-width:44px;font-size:14px}
+.reach-pill{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:12px;background:var(--input);
+  border:1px solid var(--border);font-size:13.5px;font-weight:650;color:var(--text);transition:border-color .25s}
+.reach-pill:active{border-color:var(--accent)}
+.reach-pill svg{width:13px;height:13px;color:var(--text3);flex:none}
+.reach-rooms{flex:1;min-width:0;justify-content:space-between}
+.reach-rooms .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reach-hint{font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reach-hint button{color:var(--danger);font-weight:650;font-size:11.5px;text-decoration:underline}
+
+/* ---- Upward picker (time / rooms) with a fading blur backdrop ---- */
+.up-backdrop{position:fixed;inset:0;z-index:55;background:rgba(4,8,16,.35);opacity:0;
+  backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);
+  transition:opacity .4s ease,backdrop-filter .4s ease,-webkit-backdrop-filter .4s ease}
+.up-backdrop.open{opacity:1;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.up-panel{position:fixed;z-index:56;padding:16px;opacity:0;transform:translateY(16px) scale(.97);
+  max-height:72vh;overflow-y:auto;transition:opacity .35s ease,transform .45s var(--spring)}
+.up-panel.open{opacity:1;transform:none}
+.up-title{font-size:14px;font-weight:750;margin-bottom:10px}
+.tp-cols{display:flex;gap:8px;height:200px;margin-bottom:12px}
+.tp-col{flex:1;overflow-y:auto;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:4px}
+.tp-col button{display:block;width:100%;padding:8px;border-radius:9px;font-weight:650;font-size:14px;color:var(--text2);transition:background .2s}
+.tp-col button.on{background:var(--accent);color:#04121f}
+[data-theme="light"] .tp-col button.on{color:#fff}
+.up-room{display:flex;align-items:center;gap:10px;width:100%;padding:11px 10px;border-radius:12px;text-align:left;transition:background .2s}
+.up-room:active{background:var(--accent-soft)}
+.up-room .nm{flex:1;min-width:0;font-weight:650;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-room .rt{font-size:11px;color:var(--text3);font-weight:600;flex:none}
+.up-room .ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border-strong);display:grid;place-items:center;flex:none;color:transparent;transition:all .2s}
+.up-room.on .ck{background:var(--accent);border-color:transparent;color:#04121f}
+.up-room .ck svg{width:12px;height:12px}
+
+/* ---- Tariff sheet: fetch-first + collapsible Advanced ---- */
+.tariff-fetch{border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:14px;background:var(--input)}
+.tariff-fetch .t{font-size:14px;font-weight:700;margin-bottom:4px}
+.adv-head{display:flex;align-items:center;gap:8px;width:100%;padding:12px 14px;border-radius:14px;background:var(--input);
+  border:1px solid var(--border);font-weight:700;font-size:13.5px;color:var(--text2);margin-bottom:10px}
+.adv-head svg{width:15px;height:15px;transition:transform .3s var(--spring)}
+.adv-head.open svg{transform:rotate(180deg)}
+.adv-body{display:none}
+.adv-body.open{display:block;animation:viewIn2 .35s var(--spring)}
+.fetched-badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ok)}
+.fetched-badge svg{width:14px;height:14px}
+/* rate-not-set prompt */
+.rate-unset{display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px 14px;border-radius:14px;
+  background:var(--accent-soft);border:1px solid var(--accent);font-size:12.5px;font-weight:600;color:var(--text2)}
+.rate-unset svg{width:16px;height:16px;color:var(--accent);flex:none}
+.rate-unset .btn{flex:none}
 </style>
 </head>
 <body>
@@ -836,8 +915,28 @@ body.dash #app{max-width:none}
               <div class="stepper" data-act="autoHeat"><button data-d="-1"><svg><use href="#i-minus"/></svg></button><span class="val">--</span><button data-d="1"><svg><use href="#i-plus"/></svg></button></div>
             </div>
           </div>
-          <div class="seg" id="modeSeg"><div class="thumb"></div></div>
-          <div class="seg flat" id="fanSeg"><div class="thumb"></div></div>
+          <div id="modeFanWrap">
+            <div class="seg" id="modeSeg"><div class="thumb"></div></div>
+            <div class="seg flat" id="fanSeg"><div class="thumb"></div></div>
+          </div>
+          <div id="reachRow">
+            <div class="reach-line">
+              <span class="reach-lbl">Reach</span>
+              <div class="stepper reach-step" id="reachTemp">
+                <button data-d="-1"><svg><use href="#i-minus"/></svg></button>
+                <span class="val">22°</span>
+                <button data-d="1"><svg><use href="#i-plus"/></svg></button>
+              </div>
+              <span class="reach-lbl">by</span>
+              <button class="reach-pill" id="reachTimeBtn"><span class="lbl">10:00 pm</span><svg><use href="#i-chev"/></svg></button>
+            </div>
+            <div class="reach-line">
+              <span class="reach-lbl">for</span>
+              <button class="reach-pill reach-rooms" id="reachRoomsBtn"><span class="lbl">Choose rooms</span><svg><use href="#i-chev"/></svg></button>
+              <button class="btn small primary" id="reachSetBtn">Set</button>
+            </div>
+            <div class="reach-hint" id="reachHint"></div>
+          </div>
         </div>
         <div class="home-bottom" id="homeBottom"></div>
       </div>
@@ -862,6 +961,8 @@ body.dash #app{max-width:none}
       <div class="card cost-card" id="costCard"></div>
       <div class="card cost-card" id="budgetCard"></div>
       <div class="card cost-card" id="compareCard"></div>
+      <div class="section-title" id="title-solar">Solar power</div>
+      <div id="solarInsightCard"></div>
       <div class="card chart-card" id="card-temp">
         <div class="chart-title">Temperature</div>
         <canvas id="chart"></canvas>
@@ -898,7 +999,7 @@ body.dash #app{max-width:none}
       <div class="section-title" id="title-roomcost">Room cost</div>
       <div class="analytics-grid" id="roomCostGrid"></div>
       <div class="section-title" id="title-coolrate">Cool-down rates</div>
-      <div class="card" id="coolrateCard" style="padding:14px 16px"></div>
+      <div id="coolrateCard"></div>
       <div class="section-title" id="title-activity">Activity</div>
       <div class="card" id="activityCard" style="padding:8px 16px"></div>
     </section>
@@ -913,7 +1014,7 @@ body.dash #app{max-width:none}
         <div class="section-title">Tablet dashboard</div>
         <div class="card" id="dashSettingsCard" style="padding:6px 16px"></div>
       </div>
-      <div class="section-title">Solar</div>
+      <div class="section-title">Solar management</div>
       <div class="card" id="solarCard" style="padding:6px 16px"></div>
       <div class="section-title">System</div>
       <div class="card" id="sysCard" style="padding:6px 16px"></div>
@@ -1384,7 +1485,6 @@ function applyTheme(t) {
   }
 }
 setInterval(() => {
-  if (dashOn() && !S.dashSuspended) return;   // dashboard stays light
   const t = resolveTheme();
   if (document.documentElement.dataset.theme !== t) applyTheme(t);
 }, 30000);
@@ -1610,6 +1710,7 @@ function renderAll() {
   if (dashOn() && !S.dashSuspended) {
     renderDashRooms();
     renderDashWidgetIf("cost");
+    renderDashWidgetIf("solar");
     renderDashWidgetIf("compare");
   }
 }
@@ -1718,6 +1819,8 @@ function renderHome() {
     return;
   }
   $(".timer-block").style.display = "";
+  // when off, the mode/fan icons animate away and the Reach-by-time row takes over
+  $(".hero-controls").classList.toggle("sys-off", !on);
   const openN = ids.filter(k => z[k].state === "open").length;
   $("#heroStatus").textContent = on ? `${openN} of ${ids.length} rooms open` : "System off";
   $("#heroMode").textContent = on ? mode.label + (i.mode === "auto" && i.myAutoModeCurrentSetMode ? ` · ${MODES[i.myAutoModeCurrentSetMode]?.label || ""}` : "") : "Standby";
@@ -1910,6 +2013,137 @@ function timerSheet(key, title, subtitle, current) {
     closeSheet();
   };
   paint();
+}
+
+/* ---- "Reach X° by Y time" row (shown when the system is off) ---- */
+let REACH = { temp: 22, by: "22:00", zones: [] };
+try { Object.assign(REACH, JSON.parse(localStorage.getItem("ba-reach") || "{}")); } catch(e){}
+function saveReach() { try { localStorage.setItem("ba-reach", JSON.stringify(REACH)); } catch(e){} }
+function fmtTime12(hhmm) {
+  const [h, m] = String(hhmm || "22:00").split(":").map(Number);
+  const ap = h >= 12 ? "pm" : "am", h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${ap}`;
+}
+/* upward-opening picker with a fading blur backdrop */
+let upCloseFn = null;
+function closeUpPicker() { if (upCloseFn) { const f = upCloseFn; upCloseFn = null; f(); } }
+function upPicker(anchor, html) {
+  closeUpPicker();
+  const bd = document.createElement("div"); bd.className = "up-backdrop";
+  const panel = document.createElement("div"); panel.className = "up-panel card";
+  panel.innerHTML = html;
+  document.body.appendChild(bd); document.body.appendChild(panel);
+  const r = anchor.getBoundingClientRect();
+  const pw = Math.min(340, innerWidth - 24);
+  panel.style.width = pw + "px";
+  panel.style.left = Math.min(Math.max(12, r.left), innerWidth - pw - 12) + "px";
+  panel.style.bottom = (innerHeight - r.top + 10) + "px";
+  requestAnimationFrame(() => { bd.classList.add("open"); panel.classList.add("open"); });
+  const onKey = e => { if (e.key === "Escape") closeUpPicker(); };
+  const close = () => {
+    bd.classList.remove("open"); panel.classList.remove("open");
+    setTimeout(() => { bd.remove(); panel.remove(); }, 400);
+    document.removeEventListener("keydown", onKey);
+  };
+  bd.addEventListener("click", closeUpPicker);
+  document.addEventListener("keydown", onKey);
+  upCloseFn = close;
+  return { panel, close: closeUpPicker };
+}
+function reachTimePicker(anchor) {
+  const [h0, m0] = String(REACH.by).split(":").map(Number);
+  let h = h0, m = m0;
+  const mins = [0,5,10,15,20,25,30,35,40,45,50,55];
+  const { panel, close } = upPicker(anchor, `
+    <div class="up-title">Reach by</div>
+    <div class="tp-cols">
+      <div class="tp-col" id="tpH">${Array.from({length:24},(_,i)=>`<button data-h="${i}" class="${i===h?"on":""}">${String(i).padStart(2,"0")}</button>`).join("")}</div>
+      <div class="tp-col" id="tpM">${mins.map(x=>`<button data-m="${x}" class="${x===m?"on":""}">${String(x).padStart(2,"0")}</button>`).join("")}</div>
+    </div>
+    <button class="btn primary block" id="tpOk">Set time</button>`);
+  const paint = () => {
+    panel.querySelectorAll("[data-h]").forEach(b => b.classList.toggle("on", Number(b.dataset.h) === h));
+    panel.querySelectorAll("[data-m]").forEach(b => b.classList.toggle("on", Number(b.dataset.m) === m));
+  };
+  panel.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { h = Number(b.dataset.h); paint(); haptic(4); });
+  panel.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { m = Number(b.dataset.m); paint(); haptic(4); });
+  panel.querySelector("#tpOk").onclick = () => {
+    REACH.by = `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+    saveReach(); paintReachRow(); close();
+  };
+  const colH = panel.querySelector("#tpH"), colM = panel.querySelector("#tpM");
+  const hb = panel.querySelector(`[data-h="${h}"]`), mb = panel.querySelector(`[data-m="${m}"]`);
+  if (hb) colH.scrollTop = (hb.offsetTop - colH.offsetTop) - colH.clientHeight/2 + hb.clientHeight/2;
+  if (mb) colM.scrollTop = (mb.offsetTop - colM.offsetTop) - colM.clientHeight/2 + mb.clientHeight/2;
+}
+async function reachRoomsPicker(anchor) {
+  const r = await api("/api/coolrates").catch(() => ({ zones: {} }));
+  const eligible = zoneIds().filter(id => {
+    const z = zones()[id]; if (!z || z.type === 0) return false;
+    const e = (r.zones || {})[id] || {};
+    return (e.cool && e.cool.sufficient) || (e.heat && e.heat.sufficient);
+  });
+  const sel = new Set(REACH.zones.filter(id => eligible.includes(id)));
+  const { panel, close } = upPicker(anchor, `
+    <div class="up-title">Rooms with enough cool-down data</div>
+    ${eligible.length ? eligible.map(id => {
+      const e = (r.zones || {})[id] || {}; const c = e.cool || e.heat || {};
+      return `<button class="up-room ${sel.has(id)?"on":""}" data-rz="${id}">
+        <span class="nm">${esc(zName(id))}</span>
+        <span class="rt">${(c.rate||0).toFixed(2)}°/min</span>
+        <span class="ck">${icon("i-check")}</span></button>`;
+    }).join("") : `<div class="empty" style="padding:16px">No rooms have enough logged cooling data yet. Run the AC in a room for a while first.</div>`}
+    <button class="btn primary block" id="rzOk" style="margin-top:10px" ${eligible.length?"":"disabled"}>Set</button>`);
+  panel.querySelectorAll("[data-rz]").forEach(b => b.onclick = () => {
+    const id = b.dataset.rz;
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    b.classList.toggle("on", sel.has(id)); haptic(4);
+  });
+  panel.querySelector("#rzOk").onclick = () => { REACH.zones = [...sel]; saveReach(); paintReachRow(); close(); };
+}
+function paintReachRow() {
+  const t = $("#reachTemp .val"); if (t) t.textContent = REACH.temp + "°";
+  const tl = $("#reachTimeBtn .lbl"); if (tl) tl.textContent = fmtTime12(REACH.by);
+  const rl = $("#reachRoomsBtn .lbl");
+  if (rl) rl.textContent = REACH.zones.length ? REACH.zones.map(zName).join(", ") : "Choose rooms";
+}
+async function refreshReachHint() {
+  const el = $("#reachHint"); if (!el) return;
+  const r = await api("/api/reach").catch(() => ({ job: null }));
+  const j = r.job;
+  if (!j) { el.innerHTML = ""; return; }
+  el.innerHTML = `<span>Scheduled: ${j.temp}° by ${fmtTime12(j.by)} · ${j.zones.map(zName).join(", ")} · fan ${FANS[j.fan]||j.fan}</span><button id="reachCancel">Cancel</button>`;
+  const cb = el.querySelector("#reachCancel");
+  if (cb) cb.onclick = async () => {
+    await api(`/api/reach/${j.id}`, "DELETE").catch(() => {});
+    refreshReachHint();
+    S.state = await api("/api/state").catch(() => S.state); renderAll();
+  };
+}
+function setupReachRow() {
+  $$("#reachTemp button").forEach(b => b.onclick = () => {
+    REACH.temp = Math.max(16, Math.min(32, REACH.temp + Number(b.dataset.d)));
+    saveReach(); paintReachRow(); haptic(4);
+  });
+  $("#reachTimeBtn").onclick = e => reachTimePicker(e.currentTarget);
+  $("#reachRoomsBtn").onclick = e => reachRoomsPicker(e.currentTarget);
+  $("#reachSetBtn").onclick = async () => {
+    if (!REACH.zones.length) { toast("Choose at least one room", "i-info"); return; }
+    const r = await apiTry("/api/reach", "POST", { temp: REACH.temp, by: REACH.by, zones: REACH.zones, client: deviceName() });
+    if (r.status === 200 && r.body && r.body.ok) {
+      toast(`Scheduled · fan ${FANS[r.body.fan]||r.body.fan} · on in ${fmtDur(r.body.delayMin)}`, "i-timer");
+      S.state = await api("/api/state").catch(() => S.state); renderAll(); refreshReachHint();
+    } else if (r.body && r.body.error === "not-enough-time") {
+      popup("Not enough time", `Even on High fan, reaching ${REACH.temp}° needs about ${fmtDur(r.body.neededMin)}, but only ${fmtDur(r.body.availableMin)} is left before ${fmtTime12(REACH.by)}. Choose a later time or a closer target.`,
+        [{ label: "OK", primary: true }], "i-timer", "err");
+    } else if (r.body && r.body.error === "no-data") {
+      toast(`${r.body.name} doesn't have enough logged data yet`, "i-info");
+    } else if (r.body && r.body.error === "no-rooms") {
+      toast("Choose rooms with temperature sensors", "i-info");
+    } else toast("Couldn't schedule", "i-info");
+  };
+  paintReachRow();
+  refreshReachHint();
 }
 
 /* ---- airflow: drifting mode icons ---- */
@@ -2176,7 +2410,7 @@ function autoCardHTML(a) {
         <div class="name">${esc(a.name)}</div>
         <button class="switch ${a.enabled!==false?"on":""}" data-atoggle="${a.id}"></button>
       </div>
-      <div class="when">${a.prebuilt ? esc(a.hint||"Turn on to run") : "When " + esc((a.when&&a.when.conditions||[]).map(condText).join(a.when&&a.when.op==="or"?" OR ":" AND "))}${a.once?" · runs once":""}${a.precool&&a.precool.enabled?` · pre-condition by ${esc(a.precool.by||"")}`:""}</div>
+      ${a.prebuilt ? "" : `<div class="when">When ${esc((a.when&&a.when.conditions||[]).map(condText).join(a.when&&a.when.op==="or"?" OR ":" AND "))}${a.once?" · runs once":""}${a.precool&&a.precool.enabled?` · pre-condition by ${esc(a.precool.by||"")}`:""}</div>`}
       <div class="row" style="gap:6px;align-items:flex-end">
         <div class="scene-meta" style="flex:1;min-width:0">${esc(uiActions(a).map(actText).join(", "))}</div>
         <button class="scene-edit" style="position:static;flex:none" data-aedit="${a.id}">${icon("i-edit")}</button>
@@ -2829,6 +3063,7 @@ const INSIGHT_SECTIONS = [
   ["summary", "Cost summary", ["#costCard"]],
   ["budget", "Daily budget", ["#budgetCard"]],
   ["compare", "Comparison", ["#compareCard"]],
+  ["solar", "Solar power", ["#title-solar", "#solarInsightCard"]],
   ["temperature", "Temperature", ["#card-temp"]],
   ["usage", "Room usage", ["#card-usage"]],
   ["mode", "Mode & fan", ["#card-mode"]],
@@ -2864,7 +3099,7 @@ async function loadStats() {
       api(`/api/cost?${q}`),
     ]);
     S.history = h.rows||[]; S.analytics = an; S.cost = cost; S.budget = cost.budget;
-    renderCost(cost); renderBudgetCard(cost); renderCompareCard(cost);
+    renderCost(cost); renderBudgetCard(cost); renderCompareCard(cost); renderSolarInsight();
     renderLegend(); renderUsageLegend(); renderRoomCostLegend();
     applyInsightPrefs(); drawAllCharts(); renderAnalytics(); renderRoomCostBoxes();
   } catch(e){ /* keep previous graphs */ }
@@ -3046,7 +3281,9 @@ function drawCostChart() {
   lineChart(cv, 170, series, 0, yMax,
     [{v:0,label:"$0"},{v:yMax/2,label:"$"+(yMax/2).toFixed(2)},{v:yMax,label:"$"+yMax.toFixed(2)}],
     s[0].t, s[s.length-1].t || s[0].t+1);
-  if (note) note.textContent = `Total $${S.cost.cost.toFixed(2)} · ${S.cost.kwh.toFixed(2)} kWh · $${S.cost.rate.toFixed(2)}/kWh · trapezoidal estimate incl. mode & fan strength`;
+  if (note) note.textContent = S.cost.rateSet
+    ? `Total $${S.cost.cost.toFixed(2)} · ${S.cost.kwh.toFixed(2)} kWh · $${S.cost.rate.toFixed(2)}/kWh · trapezoidal estimate incl. mode & fan strength`
+    : `${S.cost.kwh.toFixed(2)} kWh · trapezoidal estimate incl. mode & fan strength · set your rate in Settings → Tariffs to see costs`;
 }
 function drawRunChart() {
   const cv = $("#runChart"); if (!cv) return;
@@ -3283,6 +3520,50 @@ function renderCompareCard(c) {
     ${cp.weekAvailable ? row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost)
       : `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">This week vs last week</div><div class="s">Available once a full week of history exists</div></div></div>`}`;
 }
+/* ---- Solar power insight ---- */
+function renderSolarInsight() {
+  const el = $("#solarInsightCard");
+  if (!el) return;
+  const c = S.cost || {}, s = c.solar || {};
+  if (!s.enabled) {
+    el.innerHTML = `<div class="card" style="padding:16px">
+      <div class="empty" style="padding:8px">${icon("i-sun")}Solar isn't set up yet.<br>Connect your inverter to see generation and savings.</div>
+      <button class="btn small block" id="solarGoSettings" style="margin-top:8px">Open Solar management</button></div>`;
+    const b = el.querySelector("#solarGoSettings");
+    if (b) b.onclick = () => { S.lastView = S.view; switchView("settings"); };
+    return;
+  }
+  const stat = (v,k) => `<div class="card an-card"><div class="cur" style="font-size:22px">${v}</div><div class="rng">${k}</div></div>`;
+  el.innerHTML = `<div class="card" style="padding:16px">
+    <div class="cost-top">
+      <div>
+        <div class="cost-big" style="color:var(--warn)">$${(s.saved||0).toFixed(2)} <small>saved by solar</small></div>
+        <div class="cost-meta">${s.ok?`${s.w} W generating now`:"waiting for inverter data"} · ${s.coverage}% of aircon energy covered</div>
+      </div>
+      <div class="cost-live"><div class="w">${s.w||0} W</div><div class="l">solar now</div></div>
+    </div>
+    <div class="analytics-grid" style="margin-top:12px">
+      ${stat((s.kwh||0).toFixed(2)+" kWh","Generated")}
+      ${stat((s.usedKwh||0).toFixed(2)+" kWh","Used by aircon")}
+      ${stat((s.coverage||0)+"%","Coverage")}
+      ${stat("$"+(s.saved||0).toFixed(2),"Money saved")}
+    </div>
+    <canvas id="solarChart" style="margin-top:12px"></canvas>
+    <div class="chart-note">Solar generation vs aircon consumption over the selected range</div>
+  </div>`;
+  drawSolarChart();
+}
+function drawSolarChart() {
+  const cv = $("#solarChart"); if (!cv) return;
+  const s = (S.cost && S.cost.series) || [];
+  if (!s.length) { const { ctx, W } = chartCtx(cv, 170); chartEmpty(ctx, W, 170); return; }
+  const max = Math.max(...s.map(b => Math.max(b.solarKwh||0, b.kwh||0)), 0.01) * 1.2;
+  lineChart(cv, 170, [
+    { color: "#fbbf24", pts: s.map(b => [b.t, b.solarKwh||0]), width: 2.2 },
+    { color: getComputedStyle(document.body).getPropertyValue("--accent").trim(), pts: s.map(b => [b.t, b.kwh||0]), width: 1.6, dash: true },
+  ], 0, max, [{v:0,label:"0"},{v:max/2,label:(max/2).toFixed(1)},{v:max,label:max.toFixed(1)+" kWh"}],
+  s[0].t, s[s.length-1].t || s[0].t+1);
+}
 function chartCtx(cv, H) {
   const dpr = Math.min(window.devicePixelRatio||1, 2);
   const W = cv.offsetWidth || 340;
@@ -3304,24 +3585,26 @@ function renderCost(c) {
   const tou = c.tariff && c.tariff.mode === "tou";
   const periodLbl = {peak:"Peak",shoulder:"Shoulder",offpeak:"Off-peak",flat:"Flat"}[c.period]||c.period;
   const solar = c.solar || {};
+  const rateSet = !!c.rateSet;
+  const big = rateSet ? `$${c.cost.toFixed(2)}` : `${c.kwh.toFixed(2)} kWh`;
+  const meta = rateSet
+    ? `${c.kwh.toFixed(2)} kWh · ${tou?`now: ${periodLbl} $${c.rate.toFixed(2)}/kWh`:`$${c.rate.toFixed(2)}/kWh`}${c.supplyCost?` · +$${c.supplyCost.toFixed(2)} supply`:""} · estimated from logged runtime & load`
+    : `${c.kwh.toFixed(2)} kWh · estimated from logged runtime & load`;
   $("#costCard").innerHTML = `
     <div class="cost-top">
       <div>
-        <div class="cost-big">$${c.cost.toFixed(2)} <small>est. last ${span}</small></div>
-        <div class="cost-meta">${c.kwh.toFixed(2)} kWh · ${tou?`now: ${periodLbl} $${c.rate.toFixed(2)}/kWh`:`$${c.rate.toFixed(2)}/kWh`}${c.supplyCost?` · +$${c.supplyCost.toFixed(2)} supply`:""} · estimated from logged runtime & load</div>
+        <div class="cost-big">${big} <small>est. last ${span}</small></div>
+        <div class="cost-meta">${meta}</div>
       </div>
       <div class="cost-live"><div class="w">${c.currentW} W</div><div class="l">drawing now</div></div>
     </div>
     ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?`Solar ${solar.w} W now · ${solar.usedKwh.toFixed(2)} kWh used here · ${solar.coverage}% of energy covered`:"Solar enabled — waiting for inverter data"}</span></div>`:""}
+    ${!rateSet?`<div class="rate-unset">${icon("i-bolt")}<span style="flex:1">You haven't set your electricity rate yet.</span><button class="btn small" id="rateGoSettings">Settings</button></div>`:""}
     <select id="modelSel" title="System model for estimates">
       ${c.models.map(m=>`<option value="${m.id}" ${m.id===c.model?"selected":""}>${esc(m.label)}</option>`).join("")}
     </select>
     <div class="row" style="margin-top:8px">
-      ${tou?`<span style="font-size:12px;color:var(--text2);flex:1">Time-of-use tariff active</span>`:`
-      <span style="font-size:12px;color:var(--text2);flex:none">$ per kWh</span>
-      <input type="number" step="0.01" min="0.01" max="2" id="rateIn" value="${c.rate}" style="width:84px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
-      <button class="btn small" id="rateSave">Apply</button>`}
-      <button class="btn small" id="tariffBtn">${icon("i-bolt")}Tariff</button>
+      <button class="btn small" id="tariffBtn" style="flex:1">${icon("i-bolt")}Tariff</button>
     </div>
     ${c.model==="custom"?`<div class="row" style="margin-top:8px">
       <input type="number" step="0.1" min="0.5" max="12" id="customKw" value="${c.customKw}" style="width:90px;background:var(--input);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)">
@@ -3332,66 +3615,93 @@ function renderCost(c) {
     await api("/api/settings","POST",{config:{model:e.target.value}}).catch(()=>{});
     loadStats();
   };
-  const rs = $("#rateSave");
-  if (rs) rs.onclick = async () => {
-    const r = Number($("#rateIn").value);
-    if (!(r > 0)) { toast("Enter a valid $/kWh rate", "i-info"); return; }
-    await api("/api/settings","POST",{config:{rate:r}}).catch(()=>{});
-    toast(`Rate set to $${r.toFixed(2)}/kWh`, "i-check");
-    loadStats();
-  };
   $("#tariffBtn").onclick = tariffSheet;
+  const gs = $("#rateGoSettings");
+  if (gs) gs.onclick = () => { S.lastView = S.view; switchView("settings"); };
   const ks = $("#kwSave");
   if (ks) ks.onclick = async () => {
     await api("/api/settings","POST",{config:{customKw:Number($("#customKw").value)||3}}).catch(()=>{});
     loadStats();
   };
 }
-/* ---- tariff editor: flat / time-of-use + AER plan lookup ---- */
+/* ---- tariff editor: fetch-from-provider first, manual rates under Advanced.
+       Everything auto-saves when the sheet closes (Close button, X or overlay). ---- */
 function tariffSheet() {
   const cfg = S.settings.config || {};
   const tou = JSON.parse(JSON.stringify(cfg.tou || {peak:0.45,shoulder:0.30,offpeak:0.18,supply:0,windows:[]}));
   let mode = cfg.tariffMode || "flat";
+  let dirty = false;
   const body = openSheet("Electricity tariff", `
-    <div class="op-toggle" style="margin-bottom:14px">
-      <button data-tm="flat" class="${mode==="flat"?"on":""}">Flat rate</button>
-      <button data-tm="tou" class="${mode==="tou"?"on":""}">Time-of-use</button>
-    </div>
-    <div id="tmFlat" style="display:${mode==="flat"?"block":"none"}">
-      <div class="field"><label>$ per kWh (all hours)</label>
-        <input type="number" id="tfRate" step="0.01" min="0.01" max="2" value="${cfg.rate||0.30}"></div>
-    </div>
-    <div id="tmTou" style="display:${mode==="tou"?"block":"none"}">
-      <div class="row" style="gap:8px;margin-bottom:12px">
-        <div class="field" style="flex:1;margin:0"><label>Peak $/kWh</label><input type="number" id="touPeak" step="0.01" min="0" max="2" value="${tou.peak}"></div>
-        <div class="field" style="flex:1;margin:0"><label>Shoulder $/kWh</label><input type="number" id="touShoulder" step="0.01" min="0" max="2" value="${tou.shoulder}"></div>
-        <div class="field" style="flex:1;margin:0"><label>Off-peak $/kWh</label><input type="number" id="touOffpeak" step="0.01" min="0" max="2" value="${tou.offpeak}"></div>
+    <div class="tariff-fetch">
+      <div class="t">Fetch rates from your provider</div>
+      <div class="hint" style="margin-bottom:10px">AER Energy Made Easy public data — QLD, NSW, VIC, SA, TAS, ACT. Pick your plan and the rates fill in automatically.</div>
+      <div class="row" style="gap:8px">
+        <input type="text" id="aerPost" inputmode="numeric" maxlength="4" placeholder="Postcode" value="${esc(cfg.postcode||"")}" style="width:96px;background:var(--card-solid);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--text)">
+        <select id="aerRetailer" style="flex:1"></select>
+        <button class="btn small primary" id="aerFetch">Fetch</button>
       </div>
-      <div class="field"><label>Daily supply charge ($/day, shown in daily totals)</label>
-        <input type="number" id="touSupply" step="0.01" min="0" max="5" value="${tou.supply||0}"></div>
-      <div class="field"><label>Period windows (unlisted hours = shoulder)</label>
-        <div id="touWindows"></div>
-        <button class="btn small block" id="touAddWin">${icon("i-plus")}Add window</button>
+      <div id="aerStatus" style="margin-top:8px"></div>
+      <div id="aerPlans"></div>
+    </div>
+    <button class="adv-head" id="advHead">Advanced — manual rates ${icon("i-chev")}</button>
+    <div class="adv-body" id="advBody">
+      <div class="op-toggle" style="margin-bottom:14px">
+        <button data-tm="tou" class="${mode==="tou"?"on":""}">Time-of-use</button>
+        <button data-tm="flat" class="${mode==="flat"?"on":""}">Flat rate</button>
       </div>
-      <div style="border-top:1px solid var(--border);margin:14px 0;padding-top:14px">
-        <div class="field"><label>Fetch rates from your provider</label>
-          <div class="hint" style="margin-bottom:8px">AER Energy Made Easy public data — QLD, NSW, VIC, SA, TAS, ACT. Pick your plan to fill the rates above.</div>
-          <div class="row" style="gap:8px">
-            <input type="text" id="aerPost" inputmode="numeric" maxlength="4" placeholder="Postcode" value="${esc(cfg.postcode||"")}" style="width:96px;background:var(--input);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--text)">
-            <select id="aerRetailer" style="flex:1"></select>
-            <button class="btn small primary" id="aerFetch">Fetch</button>
-          </div>
+      <div id="tmTou" style="display:${mode==="tou"?"block":"none"}">
+        <div class="row" style="gap:8px;margin-bottom:12px">
+          <div class="field" style="flex:1;margin:0"><label>Peak $/kWh</label><input type="number" id="touPeak" step="0.01" min="0" max="2" value="${tou.peak}"></div>
+          <div class="field" style="flex:1;margin:0"><label>Shoulder $/kWh</label><input type="number" id="touShoulder" step="0.01" min="0" max="2" value="${tou.shoulder}"></div>
+          <div class="field" style="flex:1;margin:0"><label>Off-peak $/kWh</label><input type="number" id="touOffpeak" step="0.01" min="0" max="2" value="${tou.offpeak}"></div>
         </div>
-        <div id="aerPlans"></div>
+        <div class="field"><label>Daily supply charge ($/day, shown in daily totals)</label>
+          <input type="number" id="touSupply" step="0.01" min="0" max="5" value="${tou.supply||0}"></div>
+        <div class="field"><label>Period windows (unlisted hours = shoulder)</label>
+          <div id="touWindows"></div>
+          <button class="btn small block" id="touAddWin">${icon("i-plus")}Add window</button>
+        </div>
+      </div>
+      <div id="tmFlat" style="display:${mode==="flat"?"block":"none"}">
+        <div class="field"><label>$ per kWh (all hours)</label>
+          <input type="number" id="tfRate" step="0.01" min="0.01" max="2" value="${cfg.rate||0.30}"></div>
       </div>
     </div>
-    <button class="btn primary block" id="tfSave">${icon("i-check")}Save tariff</button>`);
-  body.querySelectorAll("[data-tm]").forEach(b => b.onclick = () => {
-    mode = b.dataset.tm;
-    body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x === b));
-    body.querySelector("#tmFlat").style.display = mode === "flat" ? "block" : "none";
-    body.querySelector("#tmTou").style.display = mode === "tou" ? "block" : "none";
-  });
+    <button class="btn primary block" id="tfClose">${icon("i-check")}Close</button>`,
+  null,
+  () => { if (dirty) saveTariff(); });   // auto-save whenever the menu closes
+  function setMode(m) {
+    mode = m;
+    body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x.dataset.tm === m));
+    body.querySelector("#tmFlat").style.display = m === "flat" ? "block" : "none";
+    body.querySelector("#tmTou").style.display = m === "tou" ? "block" : "none";
+  }
+  function openAdvanced() {
+    body.querySelector("#advHead").classList.add("open");
+    body.querySelector("#advBody").classList.add("open");
+  }
+  body.querySelector("#advHead").onclick = () => {
+    const open = body.querySelector("#advBody").classList.toggle("open");
+    body.querySelector("#advHead").classList.toggle("open", open);
+  };
+  body.querySelectorAll("[data-tm]").forEach(b => b.onclick = () => { dirty = true; setMode(b.dataset.tm); });
+  function saveTariff() {
+    const patch = { tariffMode: mode, rateSet: true };
+    if (mode === "flat") {
+      const r = Number(body.querySelector("#tfRate").value);
+      if (!(r > 0)) return;   // nothing valid to save
+      patch.rate = r;
+    } else {
+      tou.peak = Number(body.querySelector("#touPeak").value) || 0;
+      tou.shoulder = Number(body.querySelector("#touShoulder").value) || 0;
+      tou.offpeak = Number(body.querySelector("#touOffpeak").value) || 0;
+      tou.supply = Number(body.querySelector("#touSupply").value) || 0;
+      patch.tou = tou;
+    }
+    Object.assign(S.settings.config, patch);
+    api("/api/settings","POST",{config:patch}).catch(()=>{});
+    if (S.view === "stats") loadStats();
+  }
   function paintWindows() {
     const wrap = body.querySelector("#touWindows");
     wrap.innerHTML = tou.windows.map((w, wi) => `
@@ -3409,9 +3719,10 @@ function tariffSheet() {
       </div>`).join("");
     wrap.querySelectorAll("[data-wi]").forEach(row => {
       const wi = Number(row.dataset.wi), w = tou.windows[wi];
-      row.querySelector("[data-rmwin]").onclick = () => { tou.windows.splice(wi,1); paintWindows(); };
-      row.querySelectorAll("[data-wf]").forEach(el => el.onchange = () => { w[el.dataset.wf] = el.value; });
+      row.querySelector("[data-rmwin]").onclick = () => { dirty = true; tou.windows.splice(wi,1); paintWindows(); };
+      row.querySelectorAll("[data-wf]").forEach(el => el.onchange = () => { dirty = true; w[el.dataset.wf] = el.value; });
       row.querySelectorAll("[data-wday]").forEach(d => d.onclick = () => {
+        dirty = true;
         const di = Number(d.dataset.wday);
         w.days = w.days || [];
         if (w.days.includes(di)) w.days = w.days.filter(x => x !== di); else w.days.push(di);
@@ -3420,9 +3731,14 @@ function tariffSheet() {
     });
   }
   body.querySelector("#touAddWin").onclick = () => {
+    dirty = true;
     tou.windows.push({days:[0,1,2,3,4], from:"17:00", to:"21:00", period:"peak"});
     paintWindows();
   };
+  ["touPeak","touShoulder","touOffpeak","touSupply","tfRate"].forEach(id => {
+    const el = body.querySelector("#"+id);
+    if (el) el.addEventListener("change", () => { dirty = true; });
+  });
   paintWindows();
   api("/api/tariff/retailers").then(r => {
     const sel = body.querySelector("#aerRetailer");
@@ -3432,13 +3748,16 @@ function tariffSheet() {
     const postcode = body.querySelector("#aerPost").value.trim();
     const retailer = body.querySelector("#aerRetailer").value;
     const out = body.querySelector("#aerPlans");
+    const status = body.querySelector("#aerStatus");
     if (!/^\d{4}$/.test(postcode)) { toast("Enter a 4-digit postcode", "i-info"); return; }
+    status.innerHTML = "";
     out.innerHTML = `<div class="empty" style="padding:14px">Fetching plans…</div>`;
     try {
       const r = await api(`/api/tariff/plans?retailer=${encodeURIComponent(retailer)}&postcode=${postcode}`);
       if (!r.ok || !r.plans.length) { out.innerHTML = `<div class="empty" style="padding:14px">${esc(r.error||"No eligible electricity plans found for that postcode.")}</div>`; return; }
       api("/api/settings","POST",{config:{postcode}}).catch(()=>{});
-      out.innerHTML = (r.pricingAvailable ? "" : `<div class="hint" style="margin-bottom:8px">${r.eligible} plan(s) match your postcode, but this retailer isn't publishing pricing details right now — enter your rates manually above.</div>`) +
+      status.innerHTML = `<span class="fetched-badge">${icon("i-check")}Fetched! ${r.eligible} plan(s) for ${esc(postcode)} — tap yours below.</span>`;
+      out.innerHTML = (r.pricingAvailable ? "" : `<div class="hint" style="margin-bottom:8px">${r.eligible} plan(s) match your postcode, but this retailer isn't publishing pricing details right now — enter your rates manually under Advanced.</div>`) +
       r.plans.map((p, pi) => {
         const rates = p.rates || {};
         const summary = !p.pricing ? "Pricing details unavailable"
@@ -3452,13 +3771,11 @@ function tariffSheet() {
       out.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => {
         const p = r.plans[Number(b.dataset.plan)];
         if (!p.pricing) return;
+        dirty = true;
         const rates = p.rates || {};
         if (rates.flat != null && !rates.peak) {
           body.querySelector("#tfRate").value = rates.flat;
-          mode = "flat";
-          body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x.dataset.tm === "flat"));
-          body.querySelector("#tmFlat").style.display = "block";
-          body.querySelector("#tmTou").style.display = "none";
+          setMode("flat");
         } else {
           if (rates.peak != null) body.querySelector("#touPeak").value = rates.peak;
           if (rates.shoulder != null) body.querySelector("#touShoulder").value = rates.shoulder;
@@ -3466,34 +3783,16 @@ function tariffSheet() {
           if (p.supply) body.querySelector("#touSupply").value = p.supply;
           if ((p.windows||[]).length) { tou.windows = p.windows; paintWindows(); }
           tou.plan = {retailer:p.retailer, id:p.id, name:p.name};
-          mode = "tou";
-          body.querySelectorAll("[data-tm]").forEach(x => x.classList.toggle("on", x.dataset.tm === "tou"));
-          body.querySelector("#tmFlat").style.display = "none";
-          body.querySelector("#tmTou").style.display = "block";
+          setMode("tou");
         }
-        toast(`Plan “${p.name}” loaded — review and save`, "i-check");
+        openAdvanced();   // show the fetched rates for review
+        toast(`Fetched! Plan “${p.name}” loaded`, "i-check");
       });
     } catch(e) {
       out.innerHTML = `<div class="empty" style="padding:14px">Couldn't reach Energy Made Easy. Check the tablet's internet connection.</div>`;
     }
   };
-  body.querySelector("#tfSave").onclick = async () => {
-    const patch = { tariffMode: mode };
-    if (mode === "flat") {
-      const r = Number(body.querySelector("#tfRate").value);
-      if (!(r > 0)) { toast("Enter a valid rate", "i-info"); return; }
-      patch.rate = r;
-    } else {
-      tou.peak = Number(body.querySelector("#touPeak").value) || 0;
-      tou.shoulder = Number(body.querySelector("#touShoulder").value) || 0;
-      tou.offpeak = Number(body.querySelector("#touOffpeak").value) || 0;
-      tou.supply = Number(body.querySelector("#touSupply").value) || 0;
-      patch.tou = tou;
-    }
-    await api("/api/settings","POST",{config:patch}).catch(()=>{});
-    toast(mode === "tou" ? "Time-of-use tariff saved" : "Flat rate saved", "i-check");
-    closeSheet(); loadStats();
-  };
+  body.querySelector("#tfClose").onclick = () => closeSheet();
 }
 function chartSeries() {
   const out = {};
@@ -3662,6 +3961,10 @@ function renderSettings() {
       <div class="lbl"><div class="t">Appearance</div><div class="s">Auto = dark 10 pm – 4 am, light otherwise</div></div>
       <div class="op-toggle"><button data-th="light" class="${theme==="light"?"on":""}">Light</button><button data-th="dark" class="${theme==="dark"?"on":""}">Dark</button><button data-th="auto" class="${theme==="auto"?"on":""}">Auto</button></div>
     </div>
+    <div class="set-row">${icon("i-bolt","width:19px;height:19px;color:var(--accent)")}
+      <div class="lbl"><div class="t">Tariffs</div><div class="s">${cfg.tariffMode==="tou"?"Time-of-use · peak / shoulder / off-peak":(cfg.rateSet||Math.abs((cfg.rate||0.30)-0.30)>1e-9?`Flat $${Number(cfg.rate||0.30).toFixed(2)}/kWh`:"Set your electricity rate to see costs")}</div></div>
+      <button class="btn small" id="tariffsBtn">Open</button>
+    </div>
     <div class="set-row">${icon("i-home","width:19px;height:19px;color:var(--accent)")}
       <div class="lbl"><div class="t">Home name</div><div class="s">Shown at the top of the app and on the connect screen</div>
         <div class="row" style="margin-top:8px"><input id="homeNameIn" type="text" maxlength="24" value="${esc(cfg.homeName||"MyHome")}" style="${inStyle};flex:1;min-width:0"><button class="btn small" id="homeNameSave">Save</button></div>
@@ -3769,6 +4072,7 @@ function renderSettings() {
   };
   $("#roomNamesBtn").onclick = roomNamesSheet;
   $("#sceneOrderBtn").onclick = sceneOrderSheet;
+  $("#tariffsBtn").onclick = tariffSheet;
   $("#updSw").onclick = async () => {
     const on = !(S.settings.config.autoUpdate !== false);
     S.settings.config.autoUpdate = on;
@@ -3840,7 +4144,11 @@ function renderSettings() {
 function renderSolarSettings() {
   const sc = (S.settings.config || {}).solar || {};
   const live = (S.state && S.state.solar) || {};
+  const saved = (S.cost && S.cost.solar && S.cost.solar.saved) || 0;
   $("#solarCard").innerHTML = `
+    ${sc.enabled?`<div class="set-row">${icon("i-bolt","width:19px;height:19px;color:var(--warn)")}
+      <div class="lbl"><div class="t">${live.ok?`${live.w} W generating now`:"Waiting for inverter data"}</div><div class="s">$${saved.toFixed(2)} saved in the selected Insights range · see Solar power in Insights</div></div>
+    </div>`:""}
     <div class="set-row">${icon("i-sun","width:19px;height:19px;color:var(--warn)")}
       <div class="lbl"><div class="t">Solar offset</div><div class="s">Subtract live solar generation from estimated costs${sc.enabled?(live.ok?` · ${live.w} W now`:" · waiting for inverter"):""}</div></div>
       <button class="switch ${sc.enabled?"on":""}" id="solarSw"></button>
@@ -4076,19 +4384,20 @@ function isTablet() {
   return Math.min(screen.width, screen.height, innerWidth, innerHeight) >= 600;
 }
 function dashOn() {
-  if (!isTablet()) return false;
-  try { const v = localStorage.getItem("ba-dash"); return v === null ? true : v === "1"; } catch(e) { return true; }
+  // explicit manual override wins on any device; otherwise tablets default on
+  try { const v = localStorage.getItem("ba-dash"); if (v === "1") return true; if (v === "0") return false; } catch(e){}
+  return isTablet();
 }
 function dashPrefs() {
   const t = (S.settings.ui || {}).tablet || {};
   return {
-    widgets: t.widgets || ["cost","compare","temperature","roomcost","analytics","roomcostboxes","coolrate","activity"],
+    widgets: t.widgets || ["cost","solar","compare","temperature","roomcost","analytics","roomcostboxes","coolrate","activity"],
     rotateSec: Math.max(10, Number(t.rotateSec) || 30),
     tfRotate: t.tfRotate !== false,
   };
 }
 const WIDGET_DEFS = {
-  cost: "Cost", compare: "Comparison", temperature: "Temperature", roomcost: "Cost per room",
+  cost: "Cost", solar: "Solar power", compare: "Comparison", temperature: "Temperature", roomcost: "Cost per room",
   analytics: "Room analytics", roomcostboxes: "Room cost", coolrate: "Cool-down rates",
   activity: "Activity", review: "Monthly review",
 };
@@ -4111,7 +4420,7 @@ function applyDashMode() {
   if (on) {
     $("#dashLeft").appendChild(home);
     home.classList.add("active");
-    applyTheme("light");   // dashboard is light-only
+    applyTheme(resolveTheme());   // dashboard follows the same auto theme (dark after 10pm)
     $("#themeBtn").innerHTML = icon("i-grid");
     $("#themeBtn").title = "Switch to normal mode";
     DASH.sig = "";
@@ -4254,11 +4563,24 @@ function widgetHTML(key) {
   const c = S.cost || {};
   if (key === "cost") {
     const solar = c.solar || {};
+    const rateTxt = !c.rateSet ? "" : (c.tariff&&c.tariff.mode==="tou"?`<b>${({peak:"Peak",shoulder:"Shoulder",offpeak:"Off-peak"}[c.period])||""}</b> $${(c.rate||0).toFixed(2)}/kWh`:`$${(c.rate||0).toFixed(2)}/kWh`);
     return `<div class="chart-title">Cost · ${S.date ? esc(S.date) : (S.range <= 24 ? S.range + "h" : S.range / 24 + "d")}</div>
-      <div class="dash-cost-big">$${(c.cost||0).toFixed(2)} <small>estimated</small></div>
-      <div class="dash-live"><span><b>${c.currentW||0} W</b> drawing now</span><span><b>${(c.kwh||0).toFixed(2)}</b> kWh</span><span>${c.tariff&&c.tariff.mode==="tou"?`<b>${({peak:"Peak",shoulder:"Shoulder",offpeak:"Off-peak"}[c.period])||""}</b> $${(c.rate||0).toFixed(2)}/kWh`:`$${(c.rate||0).toFixed(2)}/kWh`}</span></div>
+      <div class="dash-cost-big">${c.rateSet?`$${(c.cost||0).toFixed(2)}`:`${(c.kwh||0).toFixed(2)} kWh`} <small>estimated</small></div>
+      <div class="dash-live"><span><b>${c.currentW||0} W</b> drawing now</span><span><b>${(c.kwh||0).toFixed(2)}</b> kWh</span>${rateTxt?`<span>${rateTxt}</span>`:""}</div>
+      ${!c.rateSet?`<div class="rate-unset">${icon("i-bolt")}<span style="flex:1">Rate not set</span><button class="btn small" data-gosettings>Settings</button></div>`:""}
       ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?`Solar ${solar.w} W · ${solar.usedKwh.toFixed(2)} kWh used here · ${solar.coverage}% covered`:"Solar enabled — waiting for inverter"}</span></div>`:""}
       <canvas id="dwCostSpark" style="margin-top:10px"></canvas>`;
+  }
+  if (key === "solar") {
+    const s = c.solar || {};
+    if (!s.enabled) return `<div class="chart-title">Solar power</div>
+      <div class="empty">${icon("i-sun")}Solar isn't set up yet.<br>Add your inverter in Settings → Solar management.</div>
+      <button class="btn small block" data-gosettings style="margin-top:8px">Open Solar management</button>`;
+    return `<div class="chart-title">Solar power</div>
+      <div class="dash-cost-big" style="color:var(--warn)">$${(s.saved||0).toFixed(2)} <small>saved</small></div>
+      <div class="dash-live"><span><b>${s.w||0} W</b> generating now</span><span><b>${(s.kwh||0).toFixed(2)}</b> kWh generated</span><span><b>${(s.usedKwh||0).toFixed(2)}</b> kWh used here</span><span><b>${s.coverage||0}%</b> covered</span></div>
+      ${s.ok?"":`<div class="solar-live">${icon("i-sun")}<span>Solar enabled — waiting for inverter data</span></div>`}
+      <canvas id="dwSolarSpark" style="margin-top:10px"></canvas>`;
   }
   if (key === "compare") {
     const cp = c.compare || {};
@@ -4335,6 +4657,15 @@ function drawDashCharts() {
         0, max, [{v:0,label:"$0"},{v:max,label:"$"+max.toFixed(2)}], s[0].t, s[s.length-1].t || s[0].t+1);
     } else { const { ctx, W } = chartCtx(sp, 110); chartEmpty(ctx, W, 110); }
   }
+  const ss = $("#dwSolarSpark");
+  if (ss) {
+    const s = (S.cost && S.cost.series) || [];
+    if (s.length) {
+      const max = Math.max(...s.map(b => b.solarKwh || 0), 0.01) * 1.2;
+      lineChart(ss, 110, [{ color: "#fbbf24", pts: s.map(b => [b.t, b.solarKwh || 0]), width: 2 }],
+        0, max, [{v:0,label:"0"},{v:max,label:max.toFixed(1)+" kWh"}], s[0].t, s[s.length-1].t || s[0].t+1);
+    } else { const { ctx, W } = chartCtx(ss, 110); chartEmpty(ctx, W, 110); }
+  }
   const cv = $("#dwTemp");
   if (cv) {
     const series = chartSeries();
@@ -4385,6 +4716,10 @@ function buildDashCarousel() {
     }, { passive: true });
     // any touch/wheel on the carousel pauses auto-rotation
     ["pointerdown","wheel"].forEach(ev => car.addEventListener(ev, dashManualPause, { passive: true }));
+    // "open Settings" buttons inside widgets (rate-not-set / solar-not-set-up)
+    car.addEventListener("click", ev => {
+      if (ev.target.closest("[data-gosettings]")) { suspendDash(); S.lastView = S.view; switchView("settings"); }
+    });
   }
   const nowS = Date.now()/1000;
   const prefs = dashPrefs();
@@ -4470,13 +4805,12 @@ function stopDashTick() { if (DASH.tick) { clearInterval(DASH.tick); DASH.tick =
 function renderDashSettings() {
   const wrap = $("#dashSettingsWrap");
   if (!wrap) return;
-  if (!isTablet()) { wrap.style.display = "none"; return; }
-  wrap.style.display = "";
+  wrap.style.display = "";   // available on every device — manual on/off
   const prefs = dashPrefs();
   const ui = S.settings.ui || {};
   $("#dashSettingsCard").innerHTML = `
     <div class="set-row">${icon("i-grid","width:19px;height:19px;color:var(--accent)")}
-      <div class="lbl"><div class="t">Dashboard mode</div><div class="s">Dedicated wall-tablet layout (home left, rooms/scenes/insights right)</div></div>
+      <div class="lbl"><div class="t">Dashboard mode</div><div class="s">Wall-tablet layout (home left, rooms/scenes/insights right). Follows the app's auto dark mode.</div></div>
       <button class="switch ${dashOn()?"on":""}" id="dashSw"></button>
     </div>
     <div class="set-row">${icon("i-chart","width:19px;height:19px;color:var(--accent)")}
@@ -4544,7 +4878,7 @@ function renderDashSettings() {
 /* ============================= INIT ============================= */
 (async function init() {
   applyTheme(resolveTheme());   // per-device preference (light default, auto dark 10pm-4am)
-  buildSegs(); sizeAirflow();
+  buildSegs(); setupReachRow(); sizeAirflow();
   $("#main").classList.add("lock");   // home is the initial view and must not scroll
   requestAnimationFrame(airflowLoop);
   showBoot("Connecting to your Advantage Air system…");

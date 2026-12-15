@@ -361,7 +361,9 @@ class Demo:
                     if mode == "auto":
                         eff_mode = "cool" if temp > ztarget else "heat"
                     goal = ztarget if eff_mode == "cool" else ztarget
-                    rate = 0.012 if open_zones else 0.004   # °C per second-ish
+                    # per-zone strength + fan factor so logged cool rates vary
+                    fan_f = {"low": 0.72, "medium": 1.0, "high": 1.3, "autoAA": 1.0}.get(info.get("fan", "medium"), 1.0)
+                    rate = (0.006 + 0.003 * (z.get("number", 1) % 3)) * fan_f * (1.0 if open_zones else 0.35)
                     delta = (goal - temp)
                     step = max(-rate * dt, min(rate * dt, delta))
                     if eff_mode == "cool":
@@ -392,8 +394,14 @@ def seed_demo_history() -> None:
     ac = (DEMO.state.get("aircons") or {}).get("ac1")
     if not ac:
         return
-    zone_ids = list((ac.get("zones") or {}).keys())
+    zone_ids = [z for z in (ac.get("zones") or {}) if ac["zones"][z].get("type", 0) != 0]
+    if not zone_ids:
+        return
     base = {z: float(ac["zones"][z].get("measuredTemp") or 26) or 26 for z in zone_ids}
+    # per-zone cooling strength (°C/min at medium fan) — varied so Insights and
+    # the reach scheduler have meaningful, distinct rates to work with
+    strength = {z: 0.09 + 0.05 * ((i * 7) % 5) / 4.0 for i, z in enumerate(zone_ids)}
+    temp = dict(base)
     end = int(now())
     start = end - 24 * 3600
     # group rows by date so they land in the right daily file
@@ -402,19 +410,29 @@ def seed_demo_history() -> None:
         dt = datetime.fromtimestamp(t)
         hour = dt.hour + dt.minute / 60.0
         # daily swing: warmest ~15:00, coolest ~05:00
-        daily = 2.6 * math.sin((hour - 9) / 24 * 2 * math.pi)
-        # AC cycles on during the hot part of the day
-        ac_on = 11 <= hour <= 23
+        ambient = 26.0 + 2.6 * math.sin((hour - 9) / 24 * 2 * math.pi)
+        # AC cycles during the hot part of the day (3 sessions → enough data);
+        # fan varies by session so per-fan rates exist
+        ac_on = (11 <= hour < 14) or (16 <= hour < 19) or (20 <= hour <= 23)
+        fan = "high" if 12 <= hour < 15 else "low" if 20 <= hour <= 23 else "medium"
+        fan_f = {"low": 0.72, "medium": 1.0, "high": 1.3}[fan]
         row_zones = {}
         for z in zone_ids:
-            b = base[z]
-            drift = daily + rng.uniform(-0.15, 0.15)
-            cooling = -3.2 if (ac_on and ac["zones"][z].get("state") == "open") else 0.0
-            m = round(b + drift + cooling + rng.uniform(-0.1, 0.1), 1)
-            row_zones[z] = {"m": m, "s": ac["zones"][z].get("setTemp", 24),
-                            "open": 1 if ac["zones"][z].get("state") == "open" else 0}
+            # historical demo: every sensor room was conditioned during the on
+            # periods, so each accumulates its own cool-down data
+            zopen = ac_on
+            set_t = float(ac["zones"][z].get("setTemp", 24) or 24)
+            if ac_on and zopen:
+                if temp[z] > set_t:
+                    # genuine cool-down ramp toward the target
+                    temp[z] = max(set_t, temp[z] - strength[z] * fan_f + rng.uniform(-0.02, 0.02))
+                else:
+                    temp[z] = set_t + rng.uniform(-0.05, 0.05)   # hold at target
+            else:
+                temp[z] += (ambient - temp[z]) * 0.02 + rng.uniform(-0.03, 0.03)
+            row_zones[z] = {"m": round(temp[z], 1), "s": set_t, "open": 1 if zopen else 0}
         snap = {"t": t, "ac": {"ac1": {
-            "state": "on" if ac_on else "off", "mode": "cool", "fan": "medium",
+            "state": "on" if ac_on else "off", "mode": "cool", "fan": fan,
             "set": 24, "zones": row_zones}}}
         day = dt.date().isoformat()
         by_day.setdefault(day, []).append(json.dumps(snap, ensure_ascii=False))
@@ -602,6 +620,19 @@ def tariff_summary() -> Dict[str, Any]:
     rate, period = rate_at(now())
     return {"mode": config.get("tariffMode", "flat"), "rate": rate, "period": period,
             "tou": config.get("tou") or {}}
+
+
+def rate_set() -> bool:
+    """True once the user has actually configured an electricity rate. Until then
+    the UI must not show any $/kWh figures — only a prompt to set the rate."""
+    if config.get("rateSet"):
+        return True
+    if config.get("tariffMode") == "tou":
+        return True
+    try:
+        return abs(float(config.get("rate", RATE)) - RATE) > 1e-9
+    except Exception:
+        return False
 
 
 # ---- AER Energy Made Easy CDR proxy (no key needed; server-side to avoid CORS) ----
@@ -1974,7 +2005,7 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
     zone_kwh: Dict[str, float] = {}
     zone_cost: Dict[str, float] = {}
     zone_buckets: Dict[str, Dict[int, float]] = {}
-    total_cost = solar_kwh = solar_used = 0.0
+    total_cost = solar_kwh = solar_used = solar_saved = 0.0
     prev_t, prev_kw, prev_open, prev_solar = None, None, [], 0.0
     for r in rows:
         ac = next(iter((r.get("ac") or {}).values()), None)
@@ -1999,7 +2030,9 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
                 kwh += e
                 total_cost += c
                 solar_kwh += avg_solar * dt / 3600.0
-                solar_used += min(avg_kw, avg_solar) * dt / 3600.0
+                used_now = min(avg_kw, avg_solar) * dt / 3600.0
+                solar_used += used_now
+                solar_saved += used_now * rate   # money the solar offset avoided
                 day = datetime.fromtimestamp(r["t"]).date().isoformat()
                 day_map[day] = day_map.get(day, 0.0) + e
                 day_cost[day] = day_cost.get(day, 0.0) + c
@@ -2009,11 +2042,15 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
                 else:
                     key = int(datetime.fromtimestamp(r["t"]).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
                     label = datetime.fromtimestamp(key).strftime("%d %b")
-                b = buckets.setdefault(key, {"label": label, "t": key, "kwh": 0.0, "cost": 0.0, "on": 0, "n": 0})
+                b = buckets.setdefault(key, {"label": label, "t": key, "kwh": 0.0, "cost": 0.0,
+                                             "on": 0, "n": 0, "solar": 0.0, "solarUsed": 0.0, "solarSaved": 0.0})
                 b["kwh"] += e
                 b["cost"] += c
                 b["on"] += on
                 b["n"] += 1
+                b["solar"] += avg_solar * dt / 3600.0
+                b["solarUsed"] += used_now
+                b["solarSaved"] += used_now * rate
                 if prev_open:
                     share = e / len(prev_open)
                     cshare = c / len(prev_open)
@@ -2025,7 +2062,8 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
         prev_t, prev_kw, prev_open, prev_solar = r["t"], kw, open_ids, sw
     return (kwh, buckets, day_map,
             {"kwh": zone_kwh, "buckets": zone_buckets, "cost": zone_cost},
-            {"total": total_cost, "byDay": day_cost, "solarKwh": solar_kwh, "solarUsedKwh": solar_used})
+            {"total": total_cost, "byDay": day_cost, "solarKwh": solar_kwh,
+             "solarUsedKwh": solar_used, "solarSaved": solar_saved})
 
 
 def day_energy_map(days: int = 15):
@@ -2045,6 +2083,9 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
     kwh, buckets, by_day, zone_energy, ci = integrate(rows, spec, hourly)
     series = [{"label": b["label"], "t": b["t"], "kwh": round(b["kwh"], 3),
                "cost": round(b["cost"], 2),
+               "solarKwh": round(b.get("solar", 0.0), 3),
+               "solarUsed": round(b.get("solarUsed", 0.0), 3),
+               "solarSaved": round(b.get("solarSaved", 0.0), 3),
                "onFrac": round(b["on"] / b["n"], 2) if b["n"] else 0}
               for _, b in sorted(buckets.items())]
     bucket_keys = sorted(buckets.keys())
@@ -2080,7 +2121,7 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
     n_days = len(by_day) if not hourly else (1 if by_day else 0)
     supply_cost = round(supply * n_days, 2)
     return {
-        "rate": rate, "period": period, "tariff": tariff_summary(),
+        "rate": rate, "period": period, "tariff": tariff_summary(), "rateSet": rate_set(),
         "kwh": round(kwh, 3), "cost": round(ci["total"], 2),
         "supplyCost": supply_cost,
         "currentW": current_w, "model": config.get("model", "myair5_medium"),
@@ -2089,6 +2130,7 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
         "solar": {"enabled": bool((config.get("solar") or {}).get("enabled")),
                   "ok": RT.solar.get("ok", False), "w": round(sw),
                   "kwh": round(ci["solarKwh"], 3), "usedKwh": round(ci["solarUsedKwh"], 3),
+                  "saved": round(ci.get("solarSaved", 0.0), 2),
                   "coverage": round(min(1.0, ci["solarUsedKwh"] / kwh) * 100) if kwh > 0.01 else 0},
         "days": [{"date": d, "kwh": round(v, 3), "cost": round(ci["byDay"].get(d, 0.0), 2)}
                  for d, v in sorted(by_day.items())],
@@ -2246,50 +2288,111 @@ async def api_geolocate():
 # ---------------------------------------------------------------------------
 
 def compute_cool_rates(days: int = 14) -> Dict[str, Any]:
+    """Cool-down / heat-up rates from whole conditioning sessions.
+
+    Minute-to-minute deltas of a quantised sensor (0.1° steps) are dominated by
+    rounding noise — their median is the noise floor (~0.1°/min), NOT the real
+    rate. Instead we group consecutive qualifying minutes into sessions and fit
+    a least-squares slope over each whole session, which averages the noise out.
+    Sessions end once the room reaches its target (the plateau would flatten the
+    slope). Per-fan rates are kept too, for cost-effective fan selection.
+    """
     if RT.cool_cache["data"] and now() - RT.cool_cache["t"] < 600:
         return RT.cool_cache["data"]
     rows = read_history(24 * days, 400000)
-    stats: Dict[str, Dict[str, List[float]]] = {}
-    sessions: Dict[str, Dict[str, int]] = {}
-    prev: Dict[str, Dict[str, Any]] = {}
+    runs: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+    open_run: Dict[str, Dict[str, Any]] = {}
+    prev_t: Optional[float] = None
+
+    def close_run(zid: str) -> None:
+        run = open_run.pop(zid, None)
+        if run:
+            runs.setdefault(zid, {}).setdefault(run["key"], []).append(run)
+
     for r in rows:
         ac = next(iter((r.get("ac") or {}).values()), None)
         if not ac:
-            prev = {}
+            for zid in list(open_run):
+                close_run(zid)
+            prev_t = None
             continue
         info = ac.get("info") or ac
         on = info.get("state") == "on"
         mode = info.get("mode")
         key = "cool" if mode in ("cool", "dry") else "heat" if mode == "heat" else None
-        cur: Dict[str, Dict[str, Any]] = {}
+        fan = info.get("fan") or "medium"
+        gap_ok = prev_t is not None and 30 <= r["t"] - prev_t <= 150
         for zid, z in (ac.get("zones") or {}).items():
-            m = z.get("m")
-            qualifies = bool(on and key and z.get("open") == 1 and m and m > 0)
-            p = prev.get(zid)
-            counted = False
-            if qualifies and p and p["qualifies"] and p["mode"] == key:
-                dt = r["t"] - p["t"]
-                if 30 <= dt <= 150:
-                    per_min = (float(m) - p["m"]) / (dt / 60.0)
-                    if (key == "cool" and per_min < -0.005) or (key == "heat" and per_min > 0.005):
-                        stats.setdefault(zid, {}).setdefault(key, []).append(abs(per_min))
-                        counted = True
-                        if not p.get("counted"):   # start of a new cooling run
-                            sessions.setdefault(zid, {}).setdefault(key, 0)
-                            sessions[zid][key] += 1
-            cur[zid] = {"t": r["t"], "m": float(m or 0), "mode": key,
-                        "qualifies": qualifies, "counted": counted}
-        prev = cur
+            m = float(z.get("m") or 0)
+            s = float(z.get("s") or info.get("set") or info.get("setTemp") or 24)
+            # still travelling toward the target? (plateau at target ends the run)
+            travelling = (m > s + 0.2) if key == "cool" else (m < s - 0.2)
+            qualifies = bool(on and key and z.get("open") == 1 and m > 0 and travelling)
+            run = open_run.get(zid)
+            if qualifies:
+                if run and run["key"] == key and gap_ok and r["t"] - run["pts"][-1][0] <= 150:
+                    run["pts"].append((r["t"], m))
+                    run["fans"][fan] = run["fans"].get(fan, 0) + 1
+                else:
+                    close_run(zid)
+                    open_run[zid] = {"key": key, "pts": [(r["t"], m)], "fans": {fan: 1}}
+            elif run:
+                close_run(zid)
+        prev_t = r["t"]
+    for zid in list(open_run):
+        close_run(zid)
+
     out: Dict[str, Any] = {"zones": {}, "days": days}
-    for zid, modes in stats.items():
+    for zid, modes in runs.items():
         entry: Dict[str, Any] = {}
-        for key, samples in modes.items():
-            samples.sort()
-            med = samples[len(samples) // 2]
-            n_sess = sessions.get(zid, {}).get(key, 0)
-            entry[key] = {"rate": round(med, 3), "minutes": len(samples), "sessions": n_sess,
-                          "sufficient": len(samples) >= 20 and n_sess >= 3}
-        out["zones"][zid] = entry
+        for key, rlist in modes.items():
+            samples: List[tuple] = []          # (minutes, rate) per session
+            fan_samples: Dict[str, List[tuple]] = {}
+            total_min = 0.0
+            for run in rlist:
+                pts = run["pts"]
+                mins = (pts[-1][0] - pts[0][0]) / 60.0
+                if mins < 5 or len(pts) < 5:
+                    continue
+                t0 = pts[0][0]
+                xs = [(t - t0) / 60.0 for t, _ in pts]
+                ys = [m for _, m in pts]
+                n = len(pts)
+                mx, my = sum(xs) / n, sum(ys) / n
+                den = sum((x - mx) ** 2 for x in xs)
+                if den <= 0:
+                    continue
+                slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den
+                rate = -slope if key == "cool" else slope
+                if rate <= 0.005:
+                    continue
+                total_min += mins
+                samples.append((mins, rate))
+                dom_fan = max(run["fans"], key=run["fans"].get)
+                fan_samples.setdefault(dom_fan, []).append((mins, rate))
+            if not samples:
+                continue
+            # minutes-weighted median of session rates
+            samples.sort(key=lambda x: x[1])
+            tot = sum(x[0] for x in samples)
+            acc, med = 0.0, samples[-1][1]
+            for mins, rate in samples:
+                acc += mins
+                if acc >= tot / 2:
+                    med = rate
+                    break
+            fans: Dict[str, Any] = {}
+            for fan, fl in fan_samples.items():
+                fm = sum(x[0] for x in fl)
+                if fm >= 8:
+                    fans[fan] = {"rate": round(sum(x[0] * x[1] for x in fl) / fm, 3),
+                                 "minutes": round(fm)}
+            entry[key] = {"rate": round(med, 3), "minutes": round(total_min),
+                          "sessions": len(samples),
+                          "sufficient": total_min >= 20 and len(samples) >= 3,
+                          "fans": fans}
+        if entry:
+            out["zones"][zid] = entry
     cooled = [(zid, e["cool"]["rate"]) for zid, e in out["zones"].items()
               if e.get("cool", {}).get("sufficient")]
     if cooled:
@@ -2299,9 +2402,117 @@ def compute_cool_rates(days: int = 14) -> Dict[str, Any]:
     return out
 
 
+# Fan speed vs conditioning speed, used when a fan has no logged data of its own.
+FAN_RATE_FACTOR = {"low": 0.72, "medium": 1.0, "high": 1.3}
+
+
+def reach_fan_rate(rinfo: Dict[str, Any], fan: str) -> float:
+    """°C/min for a room at a given fan — logged per-fan rate when available,
+    otherwise the overall rate scaled by the typical fan factor."""
+    f = (rinfo.get("fans") or {}).get(fan)
+    if f and f.get("minutes", 0) >= 8:
+        return max(0.005, float(f["rate"]))
+    return max(0.005, float(rinfo.get("rate", 0.1)) * FAN_RATE_FACTOR.get(fan, 1.0))
+
+
 @app.get("/api/coolrates")
 async def api_coolrates():
     return compute_cool_rates()
+
+
+# ---------------------------------------------------------------------------
+# "Reach X° by Y time" — picks the cheapest fan that still makes the deadline,
+# sets the turn-on delay, and schedules the rooms (others close).
+# ---------------------------------------------------------------------------
+
+def reach_active() -> Dict[str, Any]:
+    return precool_state.setdefault("reach", {})
+
+
+@app.get("/api/reach")
+async def api_reach_get():
+    jobs = reach_active()
+    return {"job": next(iter(jobs.values()), None)}
+
+
+@app.delete("/api/reach/{rid}")
+async def api_reach_delete(rid: str):
+    job = reach_active().pop(rid, None)
+    save_json(PRECOOL_F, precool_state)
+    if job and not job.get("started"):
+        pa = primary_ac()
+        if pa:
+            ac_id, ac = pa
+            if (ac.get("info") or {}).get("state") != "on":
+                await apply_change({ac_id: {"info": {"countDownToOn": 0}}}, source="reach")
+    return {"ok": True}
+
+
+@app.post("/api/reach")
+async def api_reach(request: Request):
+    body = await request.json()
+    try:
+        temp = float(body.get("temp", 22))
+    except Exception:
+        return JSONResponse({"ok": False, "error": "bad temp"}, status_code=400)
+    by = str(body.get("by", "22:00"))
+    zids = [str(z) for z in (body.get("zones") or [])]
+    pa = primary_ac()
+    if not pa:
+        return JSONResponse({"ok": False, "error": "no-controller"}, status_code=400)
+    ac_id, ac = pa
+    zones = ac.get("zones") or {}
+    info = ac.get("info") or {}
+    zids = [z for z in zids if z in zones and zones[z].get("type", 0) != 0]
+    if not zids:
+        return JSONResponse({"ok": False, "error": "no-rooms"}, status_code=400)
+    rates = compute_cool_rates()
+    by_m = _hhmm(by)
+    by_dt = datetime.now().replace(hour=by_m // 60, minute=by_m % 60, second=0, microsecond=0)
+    by_ts = by_dt.timestamp()
+    if by_ts <= now() + 60:
+        by_ts += 86400
+    avail = (by_ts - now()) / 60.0
+    cur0 = float(zones[zids[0]].get("measuredTemp") or 0)
+    mode = "cool" if temp < cur0 else "heat"
+    gaps: Dict[str, float] = {}
+    rinfos: Dict[str, Dict[str, Any]] = {}
+    for zid in zids:
+        z = zones[zid]
+        cur = float(z.get("measuredTemp") or 0)
+        if cur <= 0:
+            return JSONResponse({"ok": False, "error": "no-sensor", "name": zone_display(zid)}, status_code=400)
+        rinfo = (rates.get("zones", {}).get(zid) or {}).get(mode) or {}
+        if not rinfo.get("sufficient"):
+            return JSONResponse({"ok": False, "error": "no-data", "name": zone_display(zid)}, status_code=400)
+        rinfos[zid] = rinfo
+        gap = (cur - temp) if mode == "cool" else (temp - cur)
+        gaps[zid] = max(0.0, gap)
+    BUFFER = 3.0
+    chosen = None
+    for fan in ("low", "medium", "high"):
+        need = max(gaps[z] / reach_fan_rate(rinfos[z], fan) for z in zids)
+        if need + BUFFER <= avail:
+            chosen = (fan, need)
+            break
+    if not chosen:
+        need_high = max(gaps[z] / reach_fan_rate(rinfos[z], "high") for z in zids)
+        return JSONResponse({"ok": False, "error": "not-enough-time",
+                             "neededMin": math.ceil(need_high),
+                             "availableMin": max(0, math.floor(avail))}, status_code=400)
+    fan, need = chosen
+    delay = max(0, round(avail - need - BUFFER))
+    job = {"id": "r" + uuid.uuid4().hex[:8], "zones": zids, "temp": temp, "by": by,
+           "byTs": by_ts, "mode": mode, "fan": fan, "created": now(),
+           "started": False, "done": False, "notified": False}
+    precool_state["reach"] = {job["id"]: job}   # one active reach job at a time
+    save_json(PRECOOL_F, precool_state)
+    if delay > 0 and info.get("state") != "on":
+        await apply_change({ac_id: {"info": {"countDownToOn": delay}}}, source="reach")
+    await broadcast({"type": "precool", "payload": {
+        "event": "scheduled", "name": f"Reach {temp:g}°", "by": by}})
+    return {"ok": True, "id": job["id"], "fan": fan, "mode": mode, "delayMin": delay,
+            "neededMin": round(need, 1), "by": by}
 
 
 # ---------------------------------------------------------------------------
@@ -2404,6 +2615,70 @@ async def precool_loop() -> None:
                             "name2": zone_display(zid), "temp": target}})
                         if not job.get("daily"):
                             precool_state.get("scenes", {}).pop(key.split(":", 1)[1], None)
+            # ---- "Reach X° by Y" jobs (multi-room, auto fan) ----
+            for rid, job in list(reach_active().items()):
+                if job.get("done"):
+                    continue
+                zids = [z for z in job.get("zones", []) if z in zones and zones[z].get("type", 0) != 0]
+                if not zids:
+                    reach_active().pop(rid, None)
+                    continue
+                mode = job.get("mode", "cool")
+                target = float(job.get("temp", 22))
+                fan = job.get("fan", "medium")
+                by_ts = float(job.get("byTs", 0))
+                rinfos, gaps, missing = {}, {}, False
+                for zid in zids:
+                    cur = float(zones[zid].get("measuredTemp") or 0)
+                    rinfo = (rates.get("zones", {}).get(zid) or {}).get(mode) or {}
+                    if cur <= 0 or not rinfo.get("sufficient"):
+                        missing = True
+                        break
+                    rinfos[zid] = rinfo
+                    gaps[zid] = max(0.0, (cur - target) if mode == "cool" else (target - cur))
+                if missing:
+                    if not job.get("notified"):
+                        job["notified"] = True
+                        await broadcast({"type": "precool", "payload": {
+                            "event": "nodata", "name": f"Reach {target:g}°", "zone": zids[0],
+                            "name2": zone_display(zids[0])}})
+                    continue
+                need = max(gaps[z] / reach_fan_rate(rinfos[z], fan) for z in zids)
+                start_at = by_ts - need * 60 - 180   # 3-min safety buffer
+                job.update(startAt=start_at, neededMin=round(need, 1))
+                if not job.get("started") and now() >= start_at:
+                    job["started"] = True
+                    zp: Dict[str, Any] = {}
+                    for zid in zones:
+                        zp[zid] = {"state": "open" if zid in zids else "close"}
+                    for zid in zids:
+                        zp[zid]["setTemp"] = target
+                    payload = {ac_id: {"info": {"state": "on", "mode": mode, "fan": fan}, "zones": zp}}
+                    # follow a selected room's sensor (main room may have been closed)
+                    main_id = next((z for z in zones if zones[z].get("number") == info.get("myZone")), None)
+                    if main_id not in zids:
+                        payload[ac_id]["info"]["myZone"] = zones[zids[0]].get("number")
+                        payload[ac_id]["info"]["setTemp"] = target
+                    elif main_id:
+                        payload[ac_id]["info"]["setTemp"] = target
+                    await apply_change(payload, source="reach")
+                    await broadcast({"type": "precool", "payload": {
+                        "event": "start", "name": f"Reach {target:g}°", "zone": zids[0],
+                        "name2": ", ".join(zone_display(z) for z in zids),
+                        "temp": target, "by": job.get("by"), "neededMin": round(need)}})
+                if job.get("started"):
+                    reached = all(
+                        (float(zones[z].get("measuredTemp") or 99) <= target + 0.3) if mode == "cool"
+                        else (float(zones[z].get("measuredTemp") or 0) >= target - 0.3)
+                        for z in zids)
+                    if reached:
+                        job["done"] = True
+                        await broadcast({"type": "precool", "payload": {
+                            "event": "ready", "name": f"Reach {target:g}°", "zone": zids[0],
+                            "name2": ", ".join(zone_display(z) for z in zids), "temp": target}})
+                        reach_active().pop(rid, None)
+                elif now() > by_ts + 1800:
+                    reach_active().pop(rid, None)   # deadline long passed, never started
             save_json(PRECOOL_F, precool_state)
         except Exception:
             continue

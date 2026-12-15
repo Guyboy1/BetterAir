@@ -13,28 +13,17 @@ A premium, local-first replacement UI for Advantage Air **MyPlace / MyAir** duct
 - Python 3.9+
 - An Advantage Air controller on your network (the MyPlace wall tablet serves the API on port **2025**)
 
-## Quick start (Mac / PC / Linux)
+## Quick start (Android / Windows / Mac / Linux)
 
-```bash
-git clone https://github.com/Guyboy1/BetterAir.git
-cd BetterAir
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+Follow the steps on your server from here: **https://guyboy1.github.io/BetterAir/setup.html**. Ignore the first two steps if your server is not an Android and has a native terminal. 
 
-.venv/bin/python server.py --demo        # simulated system — safe playground
-.venv/bin/python server.py --port 8080   # real system
-```
+> For more detailed instructions, look at the instructions below.
 
-Open `http://localhost:8080`, or `http://<host-ip>:8080` on any phone on the same Wi-Fi.
-On iPhone: Safari → Share → **Add to Home Screen**.
-
-The app finds the controller automatically (saved IP → localhost → local network scan) — no IP configuration needed. If it can't connect within 10s, the connect screen offers manual IP entry (find it in the MyPlace app's settings, or your router's device list) and a "Continue anyway" offline mode.
-
-> Browsing is read-only and safe. Tapping controls sends **real commands** to your aircon.
+> Hosting on the same tablet that manages the MyPlace server is ideal, look at the instructions below.
 
 ## Permanent hosting on an Android tablet (Termux)
 
-The ideal host is an always-on Android device on the same Wi-Fi — including the MyPlace wall tablet itself if it runs generic Android with Termux. When BetterAir runs on the controller's own device, it connects via `127.0.0.1` automatically.
+The ideal host is an always-on Android device on the same Wi-Fi — including the MyPlace wall tablet itself if it runs generic Android with Termux. 
 
 **Two ways to install:**
 

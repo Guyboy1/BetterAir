@@ -629,40 +629,56 @@ def _norm_price(v: Any) -> float:
     return round(x / 100.0, 4) if x > 2 else round(x, 4)
 
 
+_AER_DAYS = {"MON": 0, "TUE": 1, "WED": 2, "THU": 3, "FRI": 4, "SAT": 5, "SUN": 6}
+
+
+def _aer_season_active(tp: Dict[str, Any], today_md: str) -> bool:
+    """tariffPeriod startDate/endDate are 'MM-DD'; seasons may wrap the year."""
+    st, en = str(tp.get("startDate") or ""), str(tp.get("endDate") or "")
+    if not st or not en:
+        return True
+    return st <= today_md <= en if st <= en else (today_md >= st or today_md <= en)
+
+
 def _parse_plan_rates(detail: Dict[str, Any]) -> Dict[str, Any]:
-    """Extract usage rates ($/kWh), TOU windows and daily supply charge from a v3 plan."""
+    """Extract usage rates ($/kWh), TOU windows and daily supply charge from a v3 plan.
+
+    Live CDR v3 schema: electricityContract.tariffPeriod[] (seasonal blocks), each
+    with rateBlockUType 'timeOfUseRates' or 'singleRate' and dailySupplyCharge.
+    """
     contract = detail.get("electricityContract") or {}
+    periods = contract.get("tariffPeriod") or []
+    today_md = datetime.now().strftime("%m-%d")
+    active = [t for t in periods if _aer_season_active(t, today_md)] or periods[:1]
     rates: Dict[str, float] = {}
     windows: List[Dict[str, Any]] = []
-    for ur in contract.get("usageRates") or []:
-        block = str(ur.get("rateBlockUType", "")).lower()
-        tou_list = ur.get("timeOfUseRates") or []
-        if block in ("controlledload", "demand"):
-            continue
-        if tou_list:
-            for t in tou_list:
-                price = _norm_price(t.get("unitPrice", ur.get("unitPrice")))
-                label = str(t.get("timePeriod") or t.get("displayName") or "").upper()
-                period = ("peak" if "PEAK" in label and "OFF" not in label else
-                          "offpeak" if "OFF" in label else
-                          "shoulder" if "SHOULDER" in label else "shoulder")
-                if "ANYTIME" in label or not label:
-                    rates.setdefault("flat", price)
-                    continue
-                rates.setdefault(period, price)
-                st, en = t.get("startTime"), t.get("endTime")
-                if st and en:
-                    days = t.get("daysOfWeek") or [0, 1, 2, 3, 4, 5, 6]
-                    windows.append({"days": days, "from": str(st)[:5], "to": str(en)[:5], "period": period})
-        else:
-            price = _norm_price(ur.get("unitPrice"))
+    supply = 0.0
+    for tp in active:
+        supply = max(supply, _norm_price(tp.get("dailySupplyCharge", 0)))
+        sr = tp.get("singleRate") or {}
+        if sr:
+            price = _norm_price((sr.get("rates") or [{}])[0].get("unitPrice"))
             if price > 0:
                 rates.setdefault("flat", price)
-    supply = 0.0
-    for fee in contract.get("dailySupplyCharges") or []:
-        supply = max(supply, _norm_price(fee.get("dailyCharge")))
-    if not supply:
-        supply = _norm_price(contract.get("dailySupplyCharge", 0))
+        for t in tp.get("timeOfUseRates") or []:
+            price = _norm_price((t.get("rates") or [{}])[0].get("unitPrice"))
+            label = str(t.get("type") or t.get("displayName") or "").upper()
+            period = ("offpeak" if "OFF" in label else
+                      "peak" if "PEAK" in label else
+                      "shoulder" if "SHOULDER" in label else None)
+            if period is None:  # ANYTIME / unlabelled → flat
+                if price > 0:
+                    rates.setdefault("flat", price)
+                continue
+            if price > 0:
+                rates.setdefault(period, price)
+            for tou in t.get("timeOfUse") or []:
+                st, en = tou.get("startTime"), tou.get("endTime")
+                if not st or not en:
+                    continue
+                days = [_AER_DAYS[d] for d in tou.get("days") or [] if d in _AER_DAYS] or list(range(7))
+                en = "24:00" if str(en)[:5] == "23:59" else str(en)[:5]
+                windows.append({"days": days, "from": str(st)[:5], "to": en, "period": period})
     return {"rates": rates, "windows": windows, "supply": supply}
 
 
@@ -696,6 +712,7 @@ async def aer_fetch_plans(retailer: str, postcode: str) -> Dict[str, Any]:
         # the list already carries geography — filter by postcode before detail lookups
         eligible = [p for p in plans
                     if str(p.get("fuelType", "ELECTRICITY")).upper() == "ELECTRICITY"
+                    and str(p.get("customerType", "RESIDENTIAL")).upper() == "RESIDENTIAL"
                     and _plan_eligible(p.get("geography"), postcode)]
         sem = asyncio.Semaphore(8)
         out: List[Dict[str, Any]] = []
@@ -710,8 +727,10 @@ async def aer_fetch_plans(retailer: str, postcode: str) -> Dict[str, Any]:
                      "rates": {}, "windows": [], "supply": 0.0, "pricing": False}
             async with sem:
                 try:
-                    r = await client.get(f"{AER_BASE}/{retailer}/cds-au/v3/energy/plans/{pid}",
-                                         headers=dict(headers, **{"x-v": "3", "x-min-v": "3"}))
+                    # Gateway quirk: only the v1 *path* is routed, but the detail
+                    # payload requires x-v >= 3 (v1 header → 406, v3 path → 404).
+                    r = await client.get(f"{AER_BASE}/{retailer}/cds-au/v1/energy/plans/{quote(str(pid), safe='')}",
+                                         headers=dict(headers, **{"x-v": "3", "x-min-v": "1"}))
                     if r.status_code == 200:
                         d = (r.json().get("data") or {})
                         if _plan_eligible(d.get("geography") or p.get("geography"), postcode):

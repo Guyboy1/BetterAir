@@ -79,9 +79,21 @@ input,select{font:inherit;color:inherit}
   transition:background 1s ease;opacity:.9}
 #app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto}
 header{
+  position:relative;overflow:hidden;
   display:flex;align-items:center;gap:clamp(6px,2vw,10px);
   padding:calc(var(--safe-t) + clamp(8px,1.6vh,14px)) clamp(12px,4vw,20px) clamp(6px,1.2vh,10px);
 }
+/* Solid themed base + the page's ambient tint, viewport-aligned (100vw×100vh
+   clipped to the header box) so the tint runs seamlessly through the whole
+   header and status-bar area in BOTH themes — no flat strip, no seam. */
+header::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:100vw;height:100vh;
+  background:var(--bg);pointer-events:none;transition:background .5s ease}
+header::after{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:100vw;height:100vh;pointer-events:none;
+  background:
+    radial-gradient(60% 42% at 50% -6%, var(--accent-soft), transparent 70%),
+    radial-gradient(42% 30% at 92% 108%, var(--accent-soft), transparent 70%);
+  opacity:.9;transition:background 1s ease}
+header>*{position:relative;z-index:1}
 .logo{display:flex;align-items:center;gap:clamp(6px,2vw,9px);font-weight:700;font-size:clamp(15px,4.6vw,19px);letter-spacing:-.02em;min-width:0}
 .logo svg{width:clamp(20px,5.6vw,26px);height:clamp(20px,5.6vw,26px);flex:none;color:var(--accent);transition:color .6s}
 #homeTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -110,16 +122,16 @@ nav{
   position:fixed;bottom:0;left:0;right:0;z-index:40;
   background:var(--nav);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
   border-top:1px solid var(--border);
-  padding:clamp(5px,1.4vw,8px) clamp(4px,1.4vw,8px) calc(clamp(5px,1.4vw,8px) + var(--safe-b));
+  padding:clamp(6px,1.7vw,10px) clamp(4px,1.4vw,8px) calc(clamp(3px,0.9vw,5px) + var(--safe-b));
   display:flex;justify-content:space-around;max-width:1100px;margin:0 auto;
 }
 .tab{
-  display:flex;flex-direction:column;align-items:center;gap:clamp(2px,0.7vw,3px);
-  font-size:clamp(9px,2.6vw,10.5px);font-weight:600;color:var(--text3);
-  padding:clamp(3px,1vw,5px) clamp(8px,3vw,14px);border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;gap:clamp(3px,0.9vw,4px);
+  font-size:clamp(10px,2.8vw,11.5px);font-weight:600;color:var(--text3);
+  padding:clamp(5px,1.5vw,8px) clamp(8px,3vw,14px);border-radius:14px;
   transition:color .25s,transform .16s var(--ease-out);position:relative;
 }
-.tab svg{width:clamp(18px,5.4vw,23px);height:clamp(18px,5.4vw,23px);transition:transform .25s var(--ease-out)}
+.tab svg{width:clamp(22px,6.4vw,27px);height:clamp(22px,6.4vw,27px);transition:transform .25s var(--ease-out)}
 .tab.active{color:var(--accent)}
 .tab.active svg{transform:translateY(-1px) scale(1.05)}
 .tab:active{transform:scale(.94)}
@@ -682,8 +694,8 @@ body.dash #app{max-width:none}
 #dashLeft{flex:0 0 33%;min-width:0;display:flex;flex-direction:column}
 #dashLeft .view{display:flex;flex-direction:column;height:100%}
 #dashLeft .hero{flex:1;min-height:0}
-#dashRight{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
-#dashRooms{position:relative;flex:0 0 46%;min-height:0;display:flex;flex-direction:column}
+#dashRight{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+#dashRooms{position:relative;flex:0 0 42%;min-height:0;display:flex;flex-direction:column}
 .dash-pager{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none}
 .dash-page{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:0}
 .droom{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer;transition:opacity .3s,border-color .3s}
@@ -703,7 +715,7 @@ body.dash #app{max-width:none}
 .dash-dots{display:flex;justify-content:center;gap:6px;padding:7px 0 0}
 .dash-dots i{width:7px;height:7px;border-radius:50%;background:var(--border-strong);transition:background .3s,transform .3s}
 .dash-dots i.on{background:var(--accent);transform:scale(1.25)}
-#dashScenes{flex:none;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;min-height:40px}
+#dashScenes{flex:none;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;min-height:34px}
 #dashScenes .qb{max-width:180px}
 #dashInsights{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #dashTfRow{display:flex;justify-content:center;gap:6px;flex:none}
@@ -713,7 +725,15 @@ body.dash #app{max-width:none}
 .dash-widget .chart-title{padding:0 0 8px}
 .dash-widget canvas{width:100%;display:block}
 .dash-progress{flex:none;height:3px;border-radius:99px;background:var(--input);overflow:hidden}
-.dash-progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+.dash-progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .26s linear}
+.dash-progress i.notrans{transition:none}
+/* Settings opened FROM dashboard mode: keep dash alive, just swap the panels.
+   The tab bar stays hidden (body.dash) — the gear button returns to the dash. */
+body.dash.dash-settings #dashboard{display:none}
+body.dash.dash-settings #main{display:block}
+/* Dashboard-mode toggle row collapses away while inside dash settings */
+.dash-toggle-row{max-height:140px;overflow:hidden;transition:max-height .45s var(--ease-drawer),opacity .3s ease,padding .45s var(--ease-drawer)}
+.dash-toggle-row.hide{max-height:0;opacity:0;padding-top:0;padding-bottom:0;border-bottom-width:0}
 .dash-cost-big{font-size:38px;font-weight:250;letter-spacing:-.03em;line-height:1.1}
 .dash-cost-big small{font-size:13px;color:var(--text3);font-weight:600}
 .dash-live{display:flex;gap:14px;margin-top:8px;font-size:13px;color:var(--text2);font-weight:600;flex-wrap:wrap}
@@ -1098,6 +1118,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <div id="dashInsights">
         <div id="dashTfRow"></div>
         <div class="dash-carousel" id="dashCarousel"></div>
+        <div class="dash-dots" id="dashInsDots"></div>
         <div class="dash-progress"><i id="dashProg"></i></div>
       </div>
     </div>
@@ -1522,6 +1543,10 @@ function applyTheme(t) {
   document.documentElement.dataset.theme = t;
   $('meta[name=theme-color]').content = t === "light" ? "#f4f6fb" : "#0a0e17";
   $('meta[name=apple-mobile-web-app-status-bar-style]').content = t === "light" ? "default" : "black-translucent";
+  // inline poke: forces iOS to re-sample the status-bar strip colour on theme
+  // switches (a pure CSS-var change can be missed by installed PWAs)
+  const sb = $("#statusBar");
+  if (sb) sb.style.background = t === "light" ? "#f4f6fb" : "#0a0e17";
   // on tablets the theme button becomes the dashboard toggle (light mode is enough there)
   if (isTablet()) {
     $("#themeBtn").innerHTML = icon("i-grid");
@@ -1565,11 +1590,26 @@ function switchView(v) {
   haptic(5);
 }
 $$(".tab").forEach(t => t.addEventListener("click", () => switchView(t.dataset.view)));
+/* Settings opened from dashboard mode keeps the dash alive: the dashboard
+   panels swap for the settings view, the tab bar stays hidden, and the gear
+   button swaps back. Only settings opened from NORMAL mode shows the tab bar. */
+function openDashSettings() {
+  S.lastView = S.view;
+  document.body.classList.add("dash-settings");
+  switchView("settings");
+}
+function closeDashSettings() {
+  document.body.classList.remove("dash-settings");
+  switchView("home");
+  requestAnimationFrame(() => { sizeAirflow(); if (S.state) renderHome(); });
+}
 $("#settingsBtn").addEventListener("click", () => {
   if (S.view === "settings") {
+    if (document.body.classList.contains("dash-settings")) { closeDashSettings(); return; }
     switchView(S.lastView || "home");
     if (dashOn()) { S.dashSuspended = false; applyDashMode(); }
   } else {
+    if (dashOn() && !S.dashSuspended) { openDashSettings(); return; }
     suspendDash();
     S.lastView = S.view;
     switchView("settings");
@@ -3129,7 +3169,38 @@ function applyInsightPrefs() {
 let chartHover = null, showTargets = false;
 function spanHours() { return S.date ? 24 : S.range; }
 function statsQuery() { return S.date ? `date=${S.date}` : `hours=${S.range}`; }
-async function loadStats() {
+/* Per-range stats cache: switching 24h/7d/30d/6mo (and the dashboard's
+   timeframe rotation) reuses recent results instantly instead of re-fetching.
+   Keyed by range + cost-relevant settings so tariff/model edits bust it. */
+const STATS_CACHE = {};
+function statsCacheKey(q) {
+  const c = S.settings.config || {};
+  return (q || statsQuery()) + "|" + JSON.stringify([c.model, c.customKw, c.rate, c.tariffMode, c.tou, c.budgetDaily, c.budgetAction, c.roomBudgets, c.solar]);
+}
+/* Warm the other ranges in the background so 24h/7d/30d/6mo switches (and the
+   dashboard's timeframe rotation) are always instant after the first load. */
+let PREFETCHING = false;
+async function prefetchOtherRanges() {
+  if (PREFETCHING || S.date) return;
+  PREFETCHING = true;
+  try {
+    for (const [h] of activeRanges()) {
+      if (h === S.range) continue;
+      const q = `hours=${h}`, key = statsCacheKey(q);
+      const hit = STATS_CACHE[key];
+      if (hit && Date.now() - hit.t < 45000) continue;
+      try {
+        const [hh, an, cost] = await Promise.all([
+          api(`/api/history?${q}&max=400`), api(`/api/analytics?${q}`), api(`/api/cost?${q}`),
+        ]);
+        STATS_CACHE[key] = { t: Date.now(), data: { h: hh, an, cost } };
+        const keys = Object.keys(STATS_CACHE);
+        if (keys.length > 10) delete STATS_CACHE[keys[0]];
+      } catch(e){}
+    }
+  } finally { PREFETCHING = false; }
+}
+async function loadStats(force) {
   const dateLbl = S.date ? new Date(S.date+"T12:00:00").toLocaleDateString([],{day:"numeric",month:"short"}) : "Pick a day";
   $("#rangeRow").innerHTML = activeRanges().map(([h,l])=>`<button class="chip ${!S.date&&S.range===h?"on":""}" data-range="${h}">${l}</button>`).join("") +
     `<button class="chip ${S.date?"on":""}" id="datePick">${icon("i-cal")}${dateLbl}</button>` +
@@ -3137,21 +3208,33 @@ async function loadStats() {
   $$("#rangeRow [data-range]").forEach(c => c.onclick = () => { S.range = Number(c.dataset.range); S.date = null; loadStats(); });
   $("#datePick").onclick = () => openDatePicker();
   $("#tgtToggle").onclick = () => { showTargets = !showTargets; loadStats(); };
+  const key = statsCacheKey();
+  const hit = STATS_CACHE[key];
   try {
-    const q = statsQuery();
-    const [h, an, cost] = await Promise.all([
-      api(`/api/history?${q}&max=400`),
-      api(`/api/analytics?${q}`),
-      api(`/api/cost?${q}`),
-    ]);
-    S.history = h.rows||[]; S.analytics = an; S.cost = cost; S.budget = cost.budget;
-    renderCost(cost); renderBudgetCard(cost); renderCompareCard(cost); renderSolarInsight();
+    let data;
+    if (!force && hit && Date.now() - hit.t < 45000) {
+      data = hit.data;
+    } else {
+      const q = statsQuery();
+      const [h, an, cost] = await Promise.all([
+        api(`/api/history?${q}&max=400`),
+        api(`/api/analytics?${q}`),
+        api(`/api/cost?${q}`),
+      ]);
+      data = { h, an, cost };
+      STATS_CACHE[key] = { t: Date.now(), data };
+      const keys = Object.keys(STATS_CACHE);
+      if (keys.length > 10) delete STATS_CACHE[keys[0]];
+    }
+    S.history = data.h.rows||[]; S.analytics = data.an; S.cost = data.cost; S.budget = data.cost.budget;
+    renderCost(data.cost); renderBudgetCard(data.cost); renderCompareCard(data.cost); renderSolarInsight();
     renderLegend(); renderUsageLegend(); renderRoomCostLegend();
     applyInsightPrefs(); drawAllCharts(); renderAnalytics(); renderRoomCostBoxes();
   } catch(e){ /* keep previous graphs */ }
   loadReport();
   api("/api/coolrates").then(r => { S.coolrates = r; renderCoolrate(); }).catch(()=>{});
   api("/api/activity").then(r => { S.activity = r.activity||[]; renderActivity(); }).catch(()=>{});
+  prefetchOtherRanges();
 }
 /* graph x-axis labels per timeframe — short enough to never overlap */
 function axisLabel(t, spanH) {
@@ -3552,7 +3635,6 @@ function overrideRoomBudget(zone) {
 function renderCompareCard(c) {
   const cp = c.compare || {};
   const row = (label, cur, prev, pct, curCost, prevCost) => {
-    if (pct == null) return `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">${label}</div><div class="s">${prev>0?"not enough data":"no prior data"}</div></div></div>`;
     const up = pct > 0;
     const costLine = curCost != null ? ` · $${curCost.toFixed(2)} vs $${prevCost.toFixed(2)}` : "";
     return `<div class="set-row" style="border:none;padding:8px 4px">
@@ -3560,11 +3642,13 @@ function renderCompareCard(c) {
       <div class="trend ${up?"up":"down"}" style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px;color:${up?"var(--danger)":"var(--ok)"}">${icon(up?"i-up":"i-down","width:16px;height:16px")}${up?"+":""}${pct}%</div>
     </div>`;
   };
+  // skip comparisons without enough data
+  let rows = "";
+  if (cp.todayVsYesterday != null) rows += row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday, cp.todayCost, cp.yesterdayCost);
+  if (cp.weekAvailable && cp.weekVsLastWeek != null) rows += row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost);
   $("#compareCard").innerHTML = `
     <div class="chart-title" style="padding:0 0 6px">Historical comparison</div>
-    ${row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday, cp.todayCost, cp.yesterdayCost)}
-    ${cp.weekAvailable ? row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost)
-      : `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">This week vs last week</div><div class="s">Available once a full week of history exists</div></div></div>`}`;
+    ${rows || `<div class="empty" style="padding:12px 4px">Comparisons appear once there's enough logged history.</div>`}`;
 }
 /* ---- Solar power insight ---- */
 function renderSolarInsight() {
@@ -4146,11 +4230,6 @@ function renderSettings() {
     <div class="set-row">${icon("i-star","width:19px;height:19px;color:var(--text3)")}
       <div class="lbl"><div class="t">No main room</div><div class="s">No rooms have temperature sensors — the system uses its own target and all rooms are airflow zones</div></div>
     </div>`;
-  if ("quietNightModeEnabled" in i) rows += `
-    <div class="set-row">${icon("i-moon","width:19px;height:19px;color:var(--accent)")}
-      <div class="lbl"><div class="t">Quiet night mode</div><div class="s">Reduced outdoor unit noise${i.quietNightModeIsRunning?" · running now":""}</div></div>
-      <button class="switch ${i.quietNightModeEnabled?"on":""}" id="quietSw"></button>
-    </div>`;
   if (i.filterCleanStatus) rows += `
     <div class="set-row">${icon("i-filter","width:19px;height:19px;color:var(--warn)")}
       <div class="lbl"><div class="t" style="color:var(--warn)">Filter needs cleaning</div><div class="s">Check the return air filter</div></div>
@@ -4164,7 +4243,7 @@ function renderSettings() {
   $("#sysCard").innerHTML = rows;
   const mzSel = $("#myZoneSel");
   if (mzSel) mzSel.onchange = e => set({ [AC]: { info: { myZone: Number(e.target.value) } } });
-  const q = $("#quietSw"); if (q) q.onclick = () => set({ [AC]: { info: { quietNightModeEnabled: !info().quietNightModeEnabled } } });
+
   // connection card
   const st = S.state || {};
   $("#connCard").innerHTML = `
@@ -4457,10 +4536,12 @@ function suspendDash() {
   if (!dashOn() || S.dashSuspended) return;
   S.dashSuspended = true;
   document.body.classList.remove("dash");
+  document.body.classList.remove("dash-settings");
   $("#main").insertBefore($("#view-home"), $("#view-zones"));
 }
 function applyDashMode() {
   const on = dashOn() && !S.dashSuspended;
+  document.body.classList.remove("dash-settings");
   document.body.classList.toggle("dash", on);
   const home = $("#view-home");
   if (on) {
@@ -4590,6 +4671,15 @@ function renderDashScenes() {
   const el = $("#dashScenes");
   if (!el) return;
   const pinned = allScenes().filter(p => p.pinTablet);
+  if (!pinned.length) {
+    el.innerHTML = `<button class="btn small" id="dashNoScenes">${icon("i-wand")}No scenes pinned — go to Scenes</button>`;
+    el.querySelector("#dashNoScenes").onclick = () => {
+      suspendDash();
+      S.lastView = "routines";
+      switchView("routines");
+    };
+    return;
+  }
   const iconOnly = pinned.length > 4;
   const shown = pinned.slice(0, iconOnly ? 8 : 4);
   el.innerHTML = shown.map(p =>
@@ -4599,9 +4689,14 @@ function renderDashScenes() {
   });
 }
 /* ---- insight widgets ---- */
+function hasCompareData() {
+  const cp = (S.cost || {}).compare || {};
+  return cp.todayVsYesterday != null || (cp.weekAvailable && cp.weekVsLastWeek != null);
+}
 function dashWidgets() {
   const prefs = dashPrefs();
-  const list = prefs.widgets.filter(k => WIDGET_DEFS[k]);
+  // skip the comparison widget entirely until there's enough history
+  const list = prefs.widgets.filter(k => WIDGET_DEFS[k] && (k !== "compare" || hasCompareData()));
   if (S.report && !list.includes("review")) list.unshift("review");
   return list.length ? list : ["cost"];
 }
@@ -4631,15 +4726,17 @@ function widgetHTML(key) {
   if (key === "compare") {
     const cp = c.compare || {};
     const row = (label, kwh, prevKwh, pct, cost, prevCost) => {
-      if (pct == null) return `<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">${label}</div><div class="s">not enough data yet</div></div></div>`;
       const up = pct > 0;
       return `<div class="set-row" style="border:none;padding:8px 4px">
         <div class="lbl"><div class="t">${label}</div><div class="s">${kwh.toFixed(2)} vs ${prevKwh.toFixed(2)} kWh · $${(cost||0).toFixed(2)} vs $${(prevCost||0).toFixed(2)}</div></div>
         <div style="font-size:15px;font-weight:700;color:${up?"var(--danger)":"var(--ok)"}">${up?"+":""}${pct}%</div></div>`;
     };
-    return `<div class="chart-title">Historical comparison</div>
-      ${row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday, cp.todayCost, cp.yesterdayCost)}
-      ${cp.weekAvailable?row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost):`<div class="set-row" style="border:none;padding:8px 4px"><div class="lbl"><div class="t">This week vs last week</div><div class="s">needs a full week of history</div></div></div>`}`;
+    // skip comparisons that don't have enough data yet
+    let rows = "";
+    if (cp.todayVsYesterday != null) rows += row("Today vs yesterday", cp.todayKwh||0, cp.yesterdayKwh||0, cp.todayVsYesterday, cp.todayCost, cp.yesterdayCost);
+    if (cp.weekAvailable && cp.weekVsLastWeek != null) rows += row("This week vs last week", cp.weekKwh||0, cp.lastWeekKwh||0, cp.weekVsLastWeek, cp.weekCost, cp.lastWeekCost);
+    return `<div class="chart-title">Historical comparison</div>` +
+      (rows || `<div class="empty">Comparisons appear once there's enough logged history.</div>`);
   }
   if (key === "temperature") return `<div class="chart-title">Temperature</div><canvas id="dwTemp"></canvas><div class="legend" id="dwTempLegend"></div>`;
   if (key === "roomcost") return `<div class="chart-title">Cost per room</div><canvas id="dwRoomCost"></canvas><div class="legend" id="dwRoomCostLegend"></div>`;
@@ -4744,6 +4841,9 @@ function drawDashCharts() {
       `<span class="chip" style="pointer-events:none"><span class="swatch" style="background:${zColor(id)}"></span>${esc(zName(id))}</span>`).join("");
   }
 }
+function paintInsDots() {
+  $$("#dashInsDots i").forEach((d, di) => d.classList.toggle("on", di === DASH.widget));
+}
 function buildDashCarousel() {
   const car = $("#dashCarousel");
   const widgets = dashWidgets();
@@ -4751,6 +4851,14 @@ function buildDashCarousel() {
   car.innerHTML = widgets.map(k => `<div class="dash-widget" data-widget="${k}">${widgetHTML(k)}</div>`).join("");
   const rep = car.querySelector("#dwRepOpen");
   if (rep) rep.onclick = openReport;
+  $("#dashInsDots").innerHTML = widgets.map((_, wi) => `<i data-dwpage="${wi}"></i>`).join("");
+  $$("#dashInsDots i").forEach(d => d.onclick = () => {
+    DASH.widget = Number(d.dataset.dwpage);
+    dashManualPause();
+    car.scrollTo({ left: DASH.widget * (car.clientWidth + 12), behavior: "smooth" });
+    paintInsDots();
+  });
+  paintInsDots();
   paintDashTf();
   drawDashCharts();
   car.scrollTo({ left: DASH.widget * (car.clientWidth + 12) });
@@ -4759,12 +4867,13 @@ function buildDashCarousel() {
     car.addEventListener("scroll", () => {
       const wi = Math.round(car.scrollLeft / Math.max(1, car.clientWidth + 12));
       if (wi !== DASH.widget) { DASH.widget = wi; dashManualPause(); }
+      paintInsDots();
     }, { passive: true });
     // any touch/wheel on the carousel pauses auto-rotation
     ["pointerdown","wheel"].forEach(ev => car.addEventListener(ev, dashManualPause, { passive: true }));
     // "open Settings" buttons inside widgets (rate-not-set / solar-not-set-up)
     car.addEventListener("click", ev => {
-      if (ev.target.closest("[data-gosettings]")) { suspendDash(); S.lastView = S.view; switchView("settings"); }
+      if (ev.target.closest("[data-gosettings]")) { openDashSettings(); }
     });
   }
   const nowS = Date.now()/1000;
@@ -4840,10 +4949,23 @@ function startDashTick() {
       DASH.nextTf = nowS + tfInt;
       applyDashTf();
     }
-    // progress bar: time remaining until the next widget switch
+    // progress bar: time remaining until the next widget switch.
+    // CSS animates width linearly between ticks; resets snap (no reverse sweep).
     const frac = Math.max(0, Math.min(1, 1 - (DASH.nextWidget - nowS) / prefs.rotateSec));
     const bar = $("#dashProg");
-    if (bar) bar.style.width = (nowS < DASH.pausedUntil ? 0 : frac * 100) + "%";
+    if (bar) {
+      const w = nowS < DASH.pausedUntil ? 0 : frac * 100;
+      if (w < (DASH.lastProg || 0) - 0.5) {
+        bar.classList.add("notrans");
+        bar.style.width = w + "%";
+        void bar.offsetWidth;
+        bar.classList.remove("notrans");
+      } else {
+        bar.style.width = w + "%";
+      }
+      DASH.lastProg = w;
+    }
+    paintInsDots();
   }, 250);
 }
 function stopDashTick() { if (DASH.tick) { clearInterval(DASH.tick); DASH.tick = null; } }
@@ -4855,7 +4977,7 @@ function renderDashSettings() {
   const prefs = dashPrefs();
   const ui = S.settings.ui || {};
   $("#dashSettingsCard").innerHTML = `
-    <div class="set-row">${icon("i-grid","width:19px;height:19px;color:var(--accent)")}
+    <div class="set-row dash-toggle-row" id="dashToggleRow">${icon("i-grid","width:19px;height:19px;color:var(--accent)")}
       <div class="lbl"><div class="t">Dashboard mode</div><div class="s">Wall-tablet layout (home left, rooms/scenes/insights right). Follows the app's auto dark mode.</div></div>
       <button class="switch ${dashOn()?"on":""}" id="dashSw"></button>
     </div>
@@ -4884,6 +5006,13 @@ function renderDashSettings() {
       <div class="lbl"><div class="t">Room order</div><div class="s">Order of rooms on the dashboard pages</div></div>
       <button class="btn small" id="roomOrderBtn">Reorder</button>
     </div>`;
+  // in dashboard mode the on/off toggle collapses away (use the header grid
+  // button to leave dash) — animated on first open, instant on re-renders
+  const tr = $("#dashToggleRow");
+  if (dashOn() && tr) {
+    if (renderDashSettings._hid) tr.classList.add("hide");
+    else requestAnimationFrame(() => requestAnimationFrame(() => { tr.classList.add("hide"); renderDashSettings._hid = true; }));
+  } else renderDashSettings._hid = false;
   $("#dashSw").onclick = () => setDash(!dashOn());
   $$("#dashSettingsCard [data-dw]").forEach(b => b.onclick = async () => {
     const k = b.dataset.dw;
@@ -4943,7 +5072,7 @@ function renderDashSettings() {
   if (bq) bq.innerHTML = `<div class="hint" style="text-align:center;margin-bottom:6px">Join from a phone — scan with the camera</div>` + qrBlock(location.origin, 140);
   // keep dashboard data fresh while it's on screen
   setInterval(() => {
-    if (dashOn() && !S.dashSuspended && !document.hidden) loadStats().then(refreshDashWidgets);
+    if (dashOn() && !S.dashSuspended && !document.hidden) loadStats(true).then(refreshDashWidgets);
   }, 60000);
   connectWS();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost","127.0.0.1"].includes(location.hostname))) {

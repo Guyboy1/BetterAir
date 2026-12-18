@@ -148,7 +148,7 @@ class Runtime:
         self.cond_latched: Dict[str, bool] = {}  # automation edge detection
         self.last_fired: Dict[str, float] = {}
         self.last_log: float = 0.0
-        self.pending: Dict[str, float] = {}      # optimistic overrides -> expiry
+
         self.budget_stage: int = 0
         self.budget_day: str = ""
         self.solar: Dict[str, Any] = {"w": 0.0, "ok": False, "ts": 0.0, "error": ""}
@@ -473,37 +473,12 @@ async def send_to_device(payload: Dict[str, Any]) -> bool:
 
 
 def apply_optimistic(payload: Dict[str, Any]) -> None:
-    """Merge change into cached state immediately; poll reconciles with reality."""
+    """Merge change into cached state for instant UI feedback ONLY.
+    The very next controller poll (~4s) overwrites everything — MyPlace is
+    always the source of truth. No optimistic value is ever held against
+    the controller's report (the old 8s freeze caused state fights)."""
     if RT.state:
         deep_merge(RT.state, {"aircons": payload})
-    # only freeze the fields we actually changed, so sensor readings keep flowing
-    for ac_id, ac in payload.items():
-        if not isinstance(ac, dict):
-            continue
-        for k in (ac.get("info") or {}):
-            RT.pending[f"{ac_id}.info.{k}"] = now() + 8.0
-        for z_id, z in (ac.get("zones") or {}).items():
-            for k in z:
-                RT.pending[f"{ac_id}.zones.{z_id}.{k}"] = now() + 8.0
-
-
-def reconcile(state: Dict[str, Any]) -> Dict[str, Any]:
-    """Keep optimistic values for a few seconds so UI doesn't flicker back."""
-    t = now()
-    RT.pending = {p: exp for p, exp in RT.pending.items() if exp > t}
-    if not RT.pending:
-        return state
-    for ac_id, ac in (state.get("aircons") or {}).items():
-        for k in list((ac.get("info") or {}).keys()):
-            path = f"{ac_id}.info.{k}"
-            if path in RT.pending:
-                ac["info"][k] = RT.state.get("aircons", {}).get(ac_id, {}).get("info", {}).get(k, ac["info"][k])
-        for z_id, z in (ac.get("zones") or {}).items():
-            for k in list(z.keys()):
-                path = f"{ac_id}.zones.{z_id}.{k}"
-                if path in RT.pending:
-                    z[k] = RT.state.get("aircons", {}).get(ac_id, {}).get("zones", {}).get(z_id, {}).get(k, z[k])
-    return state
 
 
 async def poll_loop() -> None:
@@ -520,7 +495,7 @@ async def poll_loop() -> None:
                             f"http://{RT.device_ip}:{DEVICE_PORT}/getSystemData", timeout=3.5
                         )
                         data = r.json()
-                    RT.state = reconcile(data)
+                    RT.state = data   # controller report always wins (MyPlace is truth)
                     RT.last_poll = now()
                     RT.fail_count = 0
                     RT.last_error = ""
@@ -1047,6 +1022,34 @@ async def maybe_log() -> None:
         pass
 
 
+# Parsed-log cache: completed daily files never change, so parse each file once
+# (keyed by mtime+size). Only today's growing file is re-read. This is what makes
+# 7d/30d/6mo range switches fast on the low-power host.
+_ROWS_CACHE: Dict[str, Any] = {}
+
+
+def _file_rows(f) -> List[Dict[str, Any]]:
+    try:
+        st = f.stat()
+        key = str(f)
+        hit = _ROWS_CACHE.get(key)
+        if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+            return hit[2]
+        rows: List[Dict[str, Any]] = []
+        with open(f, "r", encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    continue
+        _ROWS_CACHE[key] = (st.st_mtime, st.st_size, rows)
+        while len(_ROWS_CACHE) > 40:   # bound RAM on the low-power host
+            _ROWS_CACHE.pop(next(iter(_ROWS_CACHE)))
+        return rows
+    except Exception:
+        return []
+
+
 def read_history(hours: float, max_points: int = 500, day: Optional[str] = None) -> List[Dict[str, Any]]:
     if day:
         start = datetime.fromisoformat(day).timestamp()
@@ -1061,14 +1064,7 @@ def read_history(hours: float, max_points: int = 500, day: Optional[str] = None)
             fd = datetime.fromisoformat(d).timestamp()
             if fd + 86400 < cutoff or fd > end:
                 continue
-            with open(f, "r", encoding="utf-8") as fh:
-                for line in fh:
-                    try:
-                        row = json.loads(line)
-                        if cutoff <= row.get("t", 0) < end:
-                            rows.append(row)
-                    except Exception:
-                        continue
+            rows.extend(r for r in _file_rows(f) if cutoff <= r.get("t", 0) < end)
         except Exception:
             continue
     rows.sort(key=lambda r: r["t"])
@@ -1866,7 +1862,7 @@ async def api_activity():
 
 @app.get("/api/history")
 async def api_history(hours: float = 24, max: int = 500, date: Optional[str] = None):
-    rows = read_history(hours, max, date)
+    rows = await asyncio.to_thread(read_history, hours, max, date)
     return {"rows": rows, "hours": hours, "date": date}
 
 
@@ -1898,7 +1894,7 @@ async def api_history_csv(hours: float = 24, date: Optional[str] = None):
 
 @app.get("/api/analytics")
 async def api_analytics(hours: float = 24, date: Optional[str] = None):
-    rows = read_history(hours, 100000, date)
+    rows = await asyncio.to_thread(read_history, hours, 100000, date)
     out: Dict[str, Any] = {"hours": hours, "samples": len(rows), "zones": {}}
     if not rows:
         return out
@@ -2066,21 +2062,53 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
              "solarUsedKwh": solar_used, "solarSaved": solar_saved})
 
 
+def _cfg_sig() -> str:
+    """Signature of every config key that changes cost math — cache invalidator."""
+    keys = ("model", "customKw", "rate", "rateSet", "tariffMode", "tou")
+    return json.dumps({k: config.get(k) for k in keys}, sort_keys=True)
+
+
+# Integration results are cached briefly per range so dashboard timeframe
+# rotation and 7d/30d switching don't re-integrate tens of thousands of rows.
+_COST_CACHE: Dict[str, Any] = {}
+_DAYMAP_CACHE: Dict[str, Any] = {"t": 0.0, "sig": "", "data": None}
+
+
+def _cost_compute(hours: float, date: Optional[str]):
+    key = f"{hours}|{date}|{_cfg_sig()}"
+    hit = _COST_CACHE.get(key)
+    if hit and now() - hit[0] < 30:
+        return hit[1]
+    rows = read_history(hours, 100000, date)
+    hourly = bool(date) or hours <= 48
+    res = integrate(rows, model_spec(), hourly)
+    _COST_CACHE[key] = (now(), res)
+    while len(_COST_CACHE) > 12:
+        _COST_CACHE.pop(next(iter(_COST_CACHE)))
+    return res
+
+
 def day_energy_map(days: int = 15):
-    """(kwh_by_day, cost_by_day) — cost is TOU- and solar-aware."""
+    """(kwh_by_day, cost_by_day) — cost is TOU- and solar-aware. Cached 60s."""
+    sig = _cfg_sig()
+    if _DAYMAP_CACHE["data"] and _DAYMAP_CACHE["sig"] == sig and now() - _DAYMAP_CACHE["t"] < 60:
+        return _DAYMAP_CACHE["data"]
     spec = model_spec()
     rows = read_history(24 * days, 200000)
     _, _, dm, _, ci = integrate(rows, spec, False)
-    return dm, ci["byDay"]
+    out = (dm, ci["byDay"])
+    _DAYMAP_CACHE.update(t=now(), sig=sig, data=out)
+    return out
 
 
 @app.get("/api/cost")
 async def api_cost(hours: float = 24, date: Optional[str] = None):
     spec = model_spec()
     rate, period = rate_at(now())
-    rows = read_history(hours, 100000, date)
+    # heavy integration runs in a worker thread — never blocks the event loop
+    # (polling / WebSocket / automations keep ticking while Insights loads)
+    kwh, buckets, by_day, zone_energy, ci = await asyncio.to_thread(_cost_compute, hours, date)
     hourly = bool(date) or hours <= 48
-    kwh, buckets, by_day, zone_energy, ci = integrate(rows, spec, hourly)
     series = [{"label": b["label"], "t": b["t"], "kwh": round(b["kwh"], 3),
                "cost": round(b["cost"], 2),
                "solarKwh": round(b.get("solar", 0.0), 3),
@@ -2098,7 +2126,7 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
         for zid, zk in zone_energy["kwh"].items()
     }
     # historical comparison (independent of selected range) — kWh AND cost
-    dm, dc = day_energy_map(15)
+    dm, dc = await asyncio.to_thread(day_energy_map, 15)
     today = datetime.now().date()
     yest = today - timedelta(days=1)
     t_kwh = dm.get(today.isoformat(), 0.0)
@@ -3072,14 +3100,20 @@ async def api_solar_test(request: Request):
 
 
 @app.post("/api/solar/scan")
-async def api_solar_scan():
+async def api_solar_scan(request: Request):
     script = BASE / "scan-inverters.py"
     if not script.exists():
         return JSONResponse({"ok": False, "error": "scan-inverters.py missing"}, status_code=500)
+    # The host the user browses to IS the LAN address (e.g. 192.168.0.161:8080)
+    # — far more reliable than the scanner's own subnet guess on Android/Termux.
+    args = [sys.executable, str(script), "--json"]
+    host = (request.url.hostname or "").split("%")[0]
+    parts = host.split(".")
+    if len(parts) == 4 and all(p.isdigit() for p in parts) and parts[0] in ("10", "192", "172"):
+        args += ["--subnet", ".".join(parts[:3])]
 
     def run():
-        p = subprocess.run([sys.executable, str(script), "--json"],
-                           capture_output=True, text=True, timeout=60)
+        p = subprocess.run(args, capture_output=True, text=True, timeout=90)
         try:
             return json.loads(p.stdout)
         except Exception:

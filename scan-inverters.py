@@ -8,32 +8,39 @@ a verified solar-inverter signature — open ports alone never count.
 
     python3 scan-inverters.py           # human-readable list
     python3 scan-inverters.py --json    # machine-readable (used by /api/solar/scan)
+    python3 scan-inverters.py --subnet 192.168.0
 
 Supported signatures:
-  Fronius      HTTP  /solar_api/v1/GetPowerFlowRealtimeData.fcgi  (JSON Body.Data)
-  Enphase      HTTPS /api/v1/production or /info                  (envoy JSON)
-  Solplanet    HTTP  :8484/getdevdata.cgi?device=2                (AISWEI CGI JSON)
-  APsystems    HTTP  :8050/getOutputData                          (EZ1 JSON)
-  SMA          HTTP  /dyn/getDashValues.json                      (WebConnect JSON)
-  SolarEdge    Modbus TCP :1502 / :502                            (SunSpec "SunS")
-  Sungrow      Modbus TCP :502 input reg 5016                     (plausible U32 W)
-  Huawei       Modbus TCP :502 holding reg 32064                  (plausible I32 W)
-  Victron      Modbus TCP :502 unit 100                           (SunSpec "SunS")
-  Deye/Solis/Sofar  Solarman logger web status or Modbus SunSpec
-  LuxPower/EG4 binary dongle heartbeat on :8000                   (0xA5A5 reply)
+  Fronius      HTTP  /solar_api/v1/GetPowerFlowRealtimeData.fcgi (JSON Body.Data)
+               or    /solar_api/GetAPIVersion.cgi ("BaseURL")
+  Enphase      HTTPS/HTTP /api/v1/production ("wattsNow") or /info (envoy)
+  Solplanet    HTTP  :8484 or :80 /getdevdata.cgi?device=2 (AISWEI CGI JSON)
+  APsystems    HTTP  :8050 or :80 /getOutputData (EZ1 JSON)
+  SMA          HTTP(S) /dyn/getDashValues.json (WebConnect JSON "result")
+  SolarEdge    Modbus TCP :1502 / :502 (SunSpec "SunS")
+  Sungrow      Modbus TCP :502 input reg 5016 (plausible U32 W)
+  Huawei       Modbus TCP :502 holding reg 32064 (plausible I32 W)
+  Victron      Modbus TCP :502 unit 100 (SunSpec "SunS")
+  Deye/Solis/Sofar  Solarman logger status.html / web status, or Modbus SunSpec
+  LuxPower/EG4 binary dongle on :8000 (0xA1 0x1A heartbeat or 0xA5A5 reply)
+  Generic      any valid Modbus TCP response on :502/:1502 (protocol-verified)
+
+Timeouts are generous (0.5–0.8 s) so slow Wi-Fi hosts and inverter web servers
+with cold ARP caches are not missed — the scanner runs on the wall tablet.
 
 No third-party dependencies — standard library only.
 """
 import argparse
 import concurrent.futures as cf
 import json
+import re
 import socket
 import ssl
 import struct
 import sys
 import urllib.request
 
-TIMEOUT = 0.45
+TIMEOUT = 0.8
 WORKERS = 60
 _CTX = ssl.create_default_context()
 _CTX.check_hostname = False
@@ -41,14 +48,37 @@ _CTX.verify_mode = ssl.CERT_NONE
 
 
 def local_subnet():
+    # 1) UDP "connect" (no packets sent) — reveals the LAN source address
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
         ip = s.getsockname()[0]
         s.close()
-        return ".".join(ip.split(".")[:3])
+        if ip and not ip.startswith("127."):
+            return ".".join(ip.split(".")[:3])
     except Exception:
-        return None
+        pass
+    # 2) Linux/Android: local addresses from the kernel FIB table
+    #    (an IP line followed by "/32 host LOCAL" is a local interface address)
+    try:
+        last_ip = None
+        with open("/proc/net/fib_trie", "r") as fh:
+            for line in fh:
+                m = re.search(r"|--\s*(\d+\.\d+\.\d+\.\d+)\s*$", line)
+                if m:
+                    last_ip = m.group(1)
+                elif "host LOCAL" in line and last_ip and not last_ip.startswith("127."):
+                    return ".".join(last_ip.split(".")[:3])
+    except Exception:
+        pass
+    # 3) hostname resolution (works on some macOS/Linux setups)
+    try:
+        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if not ip.startswith("127."):
+                return ".".join(ip.split(".")[:3])
+    except Exception:
+        pass
+    return None
 
 
 def http_json(url, timeout=TIMEOUT, post=False):
@@ -63,7 +93,8 @@ def http_json(url, timeout=TIMEOUT, post=False):
 
 def http_text(url, timeout=TIMEOUT):
     try:
-        with urllib.request.urlopen(url, timeout=timeout, context=_CTX) as r:
+        req = urllib.request.Request(url, headers={"User-Agent": "SolarScanner/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout, context=_CTX) as r:
             return r.read(100000).decode("utf-8", "replace").lower()
     except Exception:
         return ""
@@ -92,6 +123,18 @@ def modbus_regs(ip, port, unit, fc, addr, count, timeout=TIMEOUT):
         return None
 
 
+def modbus_answers(ip, port):
+    """True when the host speaks Modbus TCP at all (valid protocol reply)."""
+    try:
+        with socket.create_connection((ip, port), timeout=TIMEOUT) as s:
+            s.settimeout(TIMEOUT)
+            s.sendall(b"\x00\x01\x00\x00\x00\x06\x01\x04\x00\x00\x00\x01")
+            resp = s.recv(16)
+            return len(resp) >= 8 and resp[:4] == b"\x00\x01\x00\x00"
+    except Exception:
+        return False
+
+
 def sunspec(ip, port, unit=1):
     for base in (40000, 0):
         regs = modbus_regs(ip, port, unit, 3, base, 2)
@@ -104,12 +147,11 @@ PROBE_PORTS = (80, 443, 502, 1502, 8000, 8050, 8484)
 
 
 def open_ports(ip):
-    """Fast TCP pre-filter: only hosts with a listening port get brand probes.
-    Keeps a full /24 sweep in the ~2-second range on a quiet LAN."""
+    """TCP pre-filter. 0.5 s per port — generous enough for Wi-Fi ARP delays."""
     found = []
     for port in PROBE_PORTS:
         try:
-            with socket.create_connection((ip, port), timeout=0.2):
+            with socket.create_connection((ip, port), timeout=0.5):
                 found.append(port)
         except Exception:
             pass
@@ -126,34 +168,59 @@ def probe(ip):
         hits.append({"ip": ip, "brand": brand, "port": port, "evidence": evidence})
 
     has = lambda p: p in ports
-    # Fronius — local Solar API JSON
-    d = http_json(f"http://{ip}/solar_api/v1/GetPowerFlowRealtimeData.fcgi") if has(80) else None
-    if isinstance(d, dict) and "Data" in (d.get("Body") or {}):
-        add("fronius", 80, "Solar API GetPowerFlowRealtimeData")
-        return hits
-    # Enphase Envoy / IQ Gateway — local HTTPS production API
-    d = http_json(f"https://{ip}/api/v1/production") if has(443) else None
-    if isinstance(d, dict) and "wattsNow" in d:
-        add("enphase", 443, "Envoy production API")
-        return hits
-    d = http_json(f"https://{ip}/info") if has(443) else None
-    if isinstance(d, dict) and "envoy" in json.dumps(d).lower():
-        add("enphase", 443, "Envoy device info")
-        return hits
-    # Solplanet / AISWEI CGI
-    d = http_json(f"http://{ip}:8484/getdevdata.cgi?device=2") if has(8484) else None
-    if isinstance(d, dict) and any(k in d for k in ("pac", "flg", "sn", "iam")):
-        add("solplanet", 8484, "AISWEI getdevdata CGI")
-        return hits
-    # APsystems EZ1 microinverters
-    d = http_json(f"http://{ip}:8050/getOutputData") if has(8050) else None
-    if isinstance(d, dict) and ("power" in json.dumps(d).lower() or "body" in d):
-        add("apsystems", 8050, "EZ1 getOutputData")
-        return hits
-    # SMA WebConnect
-    d = http_json(f"http://{ip}/dyn/getDashValues.json", post=True) if has(80) else None
-    if isinstance(d, dict) and "result" in d:
-        add("sma", 80, "WebConnect getDashValues")
+    # Fronius — local Solar API JSON, else the API-version endpoint
+    if has(80):
+        d = http_json(f"http://{ip}/solar_api/v1/GetPowerFlowRealtimeData.fcgi")
+        if isinstance(d, dict) and "Data" in (d.get("Body") or {}):
+            add("fronius", 80, "Solar API GetPowerFlowRealtimeData")
+            return hits
+        if "baseurl" in http_text(f"http://{ip}/solar_api/GetAPIVersion.cgi"):
+            add("fronius", 80, "Solar API GetAPIVersion")
+            return hits
+    # Enphase Envoy / IQ Gateway — local production API (HTTPS, then HTTP)
+    for scheme, port in (("https", 443), ("http", 80)):
+        if not has(port):
+            continue
+        d = http_json(f"{scheme}://{ip}/api/v1/production")
+        if isinstance(d, dict) and "wattsNow" in d:
+            add("enphase", port, "Envoy production API")
+            return hits
+        d = http_json(f"{scheme}://{ip}/info")
+        if isinstance(d, dict) and "envoy" in json.dumps(d).lower():
+            add("enphase", port, "Envoy device info")
+            return hits
+    # Solplanet / AISWEI CGI — :8484 or plain :80
+    for port in (8484, 80):
+        if not has(port):
+            continue
+        d = http_json(f"http://{ip}:{port}/getdevdata.cgi?device=2&sn=1")
+        if isinstance(d, dict) and any(k in d for k in ("pac", "flg", "sn", "iam")):
+            add("solplanet", port, "AISWEI getdevdata CGI")
+            return hits
+        if port == 80 and '"sn"' in http_text(f"http://{ip}/setting.cgi"):
+            add("solplanet", 80, "AISWEI setting CGI")
+            return hits
+    # APsystems EZ1 microinverters — :8050 or :80
+    for port in (8050, 80):
+        if not has(port):
+            continue
+        txt = http_text(f"http://{ip}:{port}/getOutputData")
+        if txt and ("e1" in txt or "power" in txt):
+            try:
+                d = json.loads(txt)
+            except Exception:
+                d = None
+            if isinstance(d, dict):
+                add("apsystems", port, "EZ1 getOutputData")
+                return hits
+    # SMA WebConnect — HTTP POST or HTTPS GET
+    if has(80):
+        d = http_json(f"http://{ip}/dyn/getDashValues.json", post=True)
+        if isinstance(d, dict) and "result" in d:
+            add("sma", 80, "WebConnect getDashValues")
+            return hits
+    if has(443) and "result" in http_text(f"https://{ip}/dyn/getDashValues.json"):
+        add("sma", 443, "WebConnect getDashValues (HTTPS)")
         return hits
     # SolarEdge — SunSpec on 1502 (preferred) or 502
     for p in (1502, 502):
@@ -181,25 +248,42 @@ def probe(ip):
             add("huawei", 502, f"Modbus holding 32064 = {w} W")
             return hits
     # Deye / Solis / Sofar — Solarman logger web status, else generic SunSpec
-    txt = http_text(f"http://{ip}/") if has(80) else ""
-    if "solarman" in txt or "igen-tech" in txt or "lsw" in txt and "logger" in txt:
-        add("solarman", 80, "Solarman logger web status (Deye/Solis/Sofar)")
-        return hits
+    if has(80):
+        txt = http_text(f"http://{ip}/status.html")
+        if "webdata_sn" in txt:
+            add("solarman", 80, "Solarman logger status.html (Deye/Solis/Sofar)")
+            return hits
+        txt = http_text(f"http://{ip}/")
+        if "solarman" in txt or "igen-tech" in txt or ("lsw" in txt and "logger" in txt):
+            add("solarman", 80, "Solarman logger web status (Deye/Solis/Sofar)")
+            return hits
     if has(502) and sunspec(ip, 502, 1):
         add("sunspec", 502, "SunSpec Modbus (Deye/Solis/Sofar class)")
         return hits
-    # LuxPower / EG4 — binary dongle heartbeat on port 8000
-    try:
-        if not has(8000):
+    # LuxPower / EG4 — binary dongle on port 8000: heartbeat prefix or heartbeat reply
+    if has(8000):
+        try:
+            with socket.create_connection((ip, 8000), timeout=TIMEOUT) as s:
+                s.settimeout(TIMEOUT)
+                try:
+                    first = s.recv(16)
+                except Exception:
+                    first = b""
+                if first.startswith(b"\xa1\x1a"):
+                    add("luxpower", 8000, "Dongle heartbeat 0xA1 0x1A")
+                    return hits
+                s.sendall(bytes.fromhex("a5a50000000000000000000000000000"))
+                reply = s.recv(64)
+                if reply[:2] == b"\xa5\xa5":
+                    add("luxpower", 8000, "Dongle heartbeat 0xA5A5")
+                    return hits
+        except Exception:
+            pass
+    # Generic Modbus TCP — protocol-verified answer, brand unknown
+    for p in (502, 1502):
+        if has(p) and modbus_answers(ip, p):
+            add("modbus", p, f"Modbus TCP :{p} (Sungrow/SolarEdge/Huawei/Victron/SMA class)")
             return hits
-        with socket.create_connection((ip, 8000), timeout=TIMEOUT) as s:
-            s.settimeout(TIMEOUT)
-            s.sendall(bytes.fromhex("a5a50000000000000000000000000000"))
-            reply = s.recv(64)
-            if reply[:2] == b"\xa5\xa5":
-                add("luxpower", 8000, "Dongle heartbeat 0xA5A5")
-    except Exception:
-        pass
     return hits
 
 

@@ -1542,11 +1542,16 @@ function resolveTheme() {
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
   $('meta[name=theme-color]').content = t === "light" ? "#f4f6fb" : "#0a0e17";
-  $('meta[name=apple-mobile-web-app-status-bar-style]').content = t === "light" ? "default" : "black-translucent";
-  // inline poke: forces iOS to re-sample the status-bar strip colour on theme
-  // switches (a pure CSS-var change can be missed by installed PWAs)
+  // iOS 26/27 ignores theme-color and caches the colour it sampled from the
+  // top-edge fixed strip until that element loses its renderer. An inline
+  // background poke alone is not enough — drop the strip for one painted frame
+  // so WebKit discards the stale sample, then restore it with the new colour.
   const sb = $("#statusBar");
-  if (sb) sb.style.background = t === "light" ? "#f4f6fb" : "#0a0e17";
+  if (sb) {
+    sb.style.background = t === "light" ? "#f4f6fb" : "#0a0e17";
+    sb.style.display = "none";
+    requestAnimationFrame(() => requestAnimationFrame(() => { sb.style.display = ""; }));
+  }
   // on tablets the theme button becomes the dashboard toggle (light mode is enough there)
   if (isTablet()) {
     $("#themeBtn").innerHTML = icon("i-grid");
@@ -1572,6 +1577,7 @@ $("#themeBtn").addEventListener("click", () => {
   haptic();
 });
 function switchView(v) {
+  if (v !== "settings") solarDirty = false;
   S.view = v;
   $$(".view").forEach(el => el.classList.toggle("active", el.id === "view-"+v));
   $$(".tab").forEach(el => el.classList.toggle("active", el.dataset.view === v));
@@ -4266,10 +4272,16 @@ function renderSettings() {
   renderDashSettings();
 }
 /* ---- solar settings ---- */
+let solarBrands = null, solarDirty = false;
 function renderSolarSettings() {
+  // Keep unsaved edits alive across the 4-second settings re-renders. On iPhone
+  // the native picker drops focus when it closes, so the activeElement guard in
+  // renderSettings() can't protect the form — this flag does.
+  if (solarDirty && $("#solarBrand")) return;
   const sc = (S.settings.config || {}).solar || {};
   const live = (S.state && S.state.solar) || {};
   const saved = (S.cost && S.cost.solar && S.cost.solar.saved) || 0;
+  const brandOpts = (solarBrands||[]).map(b => `<option value="${b.id}" ${b.id===(sc.brand||"fronius")?"selected":""}>${esc(b.name)}</option>`).join("");
   $("#solarCard").innerHTML = `
     ${sc.enabled?`<div class="set-row">${icon("i-bolt","width:19px;height:19px;color:var(--warn)")}
       <div class="lbl"><div class="t">${live.ok?`${live.w} W generating now`:"Waiting for inverter data"}</div><div class="s">$${saved.toFixed(2)} saved in the selected Insights range · see Solar power in Insights</div></div>
@@ -4279,7 +4291,7 @@ function renderSolarSettings() {
       <button class="switch ${sc.enabled?"on":""}" id="solarSw"></button>
     </div>
     <div id="solarFields" style="display:${sc.enabled?"block":"none"};padding:4px 0 12px">
-      <div class="field"><label>Inverter brand</label><select id="solarBrand"></select></div>
+      <div class="field"><label>Inverter brand</label><select id="solarBrand">${brandOpts}</select></div>
       <div class="row" style="gap:8px;margin-bottom:12px">
         <div class="field" style="flex:1;margin:0"><label>IP address</label>
           <input type="text" id="solarIp" inputmode="decimal" value="${esc(sc.ip||"")}" placeholder="192.168.0.50" style="${"background:var(--input);border:1px solid var(--border);border-radius:14px;padding:12px 14px;font-size:15px;color:var(--text);width:100%"}"></div>
@@ -4298,16 +4310,20 @@ function renderSolarSettings() {
       </div>
       <div class="hint" id="solarTestOut" style="margin-top:8px"></div>
     </div>`;
-  api("/api/solar/status").then(r => {
-    const sel = $("#solarBrand");
-    if (!sel) return;
-    sel.innerHTML = (r.brands||[]).map(b => `<option value="${b.id}" ${b.id===(sc.brand||"fronius")?"selected":""}>${esc(b.name)}</option>`).join("");
-    sel.onchange = () => { $("#solarCustom").style.display = sel.value === "custom" ? "block" : "none"; };
+  const sel = $("#solarBrand");
+  const markDirty = () => { solarDirty = true; };
+  if (sel) sel.onchange = () => { markDirty(); $("#solarCustom").style.display = sel.value === "custom" ? "block" : "none"; };
+  ["solarIp","solarWs","solarPath"].forEach(id => { const el = $("#"+id); if (el) el.addEventListener("input", markDirty); });
+  if (!solarBrands) api("/api/solar/status").then(r => {
+    solarBrands = r.brands || [];
+    const s2 = $("#solarBrand");
+    if (s2 && !solarDirty) s2.innerHTML = solarBrands.map(b => `<option value="${b.id}" ${b.id===(sc.brand||"fronius")?"selected":""}>${esc(b.name)}</option>`).join("");
   }).catch(()=>{});
   $("#solarSw").onclick = async () => {
     const on = !sc.enabled;
     S.settings.config.solar = Object.assign({}, sc, { enabled: on });
     await api("/api/settings","POST",{config:{solar:S.settings.config.solar}}).catch(()=>{});
+    solarDirty = false;
     renderSolarSettings();
   };
   const saveSolar = async () => {
@@ -4318,6 +4334,7 @@ function renderSolarSettings() {
     };
     S.settings.config.solar = Object.assign({}, sc, patch);
     await api("/api/settings","POST",{config:{solar:S.settings.config.solar}}).catch(()=>{});
+    solarDirty = false;
     toast("Solar settings saved", "i-check");
   };
   $("#solarSave").onclick = saveSolar;
@@ -4329,6 +4346,7 @@ function renderSolarSettings() {
     out.textContent = r && r.ok ? `Reading ${r.w} W from the inverter ✓` : (r && r.error) || "No response";
   };
   $("#solarScan").onclick = async () => {
+    solarDirty = true; // protect the scan results + fields from the 4s re-render
     const out = $("#solarScanOut");
     out.innerHTML = `<div class="hint" style="margin-bottom:8px">Scanning the local network for inverters…</div>`;
     const r = await api("/api/solar/scan","POST",{}).catch(()=>null);
@@ -4571,12 +4589,14 @@ function orderedZoneIds() {
 }
 function renderDashRooms() {
   if (!dashOn() || S.dashSuspended) return;
-  const ids = orderedZoneIds();
+  const z = zones(), i = info();
+  // rooms that are ON float to the front (stable — keeps the user's order within each group)
+  const ids = orderedZoneIds().sort((a, b) => ((z[b]||{}).state === "open") - ((z[a]||{}).state === "open"));
   const pager = $("#dashRoomPager");
   const sig = ids.join(",");
-  const z = zones(), i = info();
   if (sig !== DASH.sig) {
     DASH.sig = sig;
+    const keepScroll = pager.scrollLeft;
     const pages = [];
     for (let p = 0; p < Math.max(1, Math.ceil(ids.length / 4)); p++) {
       const group = ids.slice(p * 4, p * 4 + 4);
@@ -4641,7 +4661,10 @@ function renderDashRooms() {
     $$("#dashRoomDots i").forEach(d => d.onclick = () => {
       pager.scrollTo({ left: Number(d.dataset.dpage) * (pager.clientWidth + 12), behavior: "smooth" });
     });
-    $$("#dashRoomDots i")[0] && $$("#dashRoomDots i")[0].classList.add("on");
+    // keep the user's page when a room toggling ON/OFF reshuffles the order
+    pager.scrollLeft = keepScroll;
+    const pi = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth + 12));
+    $$("#dashRoomDots i").forEach((d, di) => d.classList.toggle("on", di === pi));
   }
   // live value pass (no rebuild — keeps scroll position stable)
   const timers = (S.state && S.state.roomTimers) || {};

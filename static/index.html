@@ -428,11 +428,17 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:none;border-ra
   flex:1;min-height:44px;max-height:76px;display:flex;align-items:center;gap:4px;
   background:var(--card);border:1px solid var(--border);border-radius:14px;
   padding:3px 8px;cursor:pointer;position:relative;overflow:hidden;
-  transition:background .25s,opacity .25s,border-color .25s,transform .16s var(--ease-out);
+  transition:background .25s,opacity .25s,border-color .25s,filter .25s,transform .16s var(--ease-out);
 }
 .room-row:active{background:var(--input);transform:scale(.99)}
-.room-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3.5px;background:var(--zaccent,var(--accent));opacity:.85}
-.room-row.closed{opacity:.5}
+.room-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3.5px;background:var(--zaccent,var(--accent));opacity:.85;transition:opacity .25s}
+/* OFF rooms recede: no card fill (page bg is darker than the card in BOTH
+   themes), desaturated, deeper fade — ON rows clearly pop by contrast. */
+.room-row.closed{opacity:.42;background:transparent;border-color:transparent;filter:saturate(.25)}
+.room-row.closed::before{opacity:.3}
+/* light theme: fading toward white washes text out — OFF rows get a clearly
+   darker grey recessed fill instead, with a gentler fade so names stay legible */
+[data-theme="light"] .room-row.closed{opacity:.75;background:#d7dce8}
 .room-row.main{background:var(--accent-soft);border-color:var(--accent)}
 .room-row .nm{flex:1;min-width:0;font-weight:650;font-size:clamp(11.5px,3.2vw,13.5px);display:flex;align-items:center;gap:4px}
 .room-row .nm-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -659,12 +665,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 /* ============================= COOL RATES / ACTIVITY ============================= */
 .cool-head{font-size:13px;color:var(--text2);line-height:1.6;padding:2px 6px 10px}
 .cool-head b{color:var(--text)}
-.act-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--border);font-size:13px}
-.act-row:last-child{border:none}
-.act-row .a-t{flex:1;min-width:0;line-height:1.45}
-.act-row .a-c{font-size:11px;color:var(--text3);margin-top:1px}
-.act-row .a-time{font-size:11px;color:var(--text3);flex:none;min-width:64px;text-align:right}
-.act-row svg{width:13px;height:13px;color:var(--accent);flex:none;margin-top:3px}
+.activity-row{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--border);font-size:13px}
+.activity-row:last-child{border:none}
+.activity-row .a-t{flex:1;min-width:0;line-height:1.45}
+.activity-row .a-c{font-size:11px;color:var(--text3);margin-top:1px}
+.activity-row .a-time{font-size:11px;color:var(--text3);flex:none;min-width:64px;text-align:right}
+.activity-row svg{width:13px;height:13px;color:var(--accent);flex:none;margin-top:3px}
 
 /* ============================= TARIFF / BUDGET EXTRAS ============================= */
 .tou-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--input);border:1px solid var(--border);border-radius:14px;padding:10px;margin-bottom:8px}
@@ -698,9 +704,11 @@ body.dash #app{max-width:none}
 #dashRooms{position:relative;flex:0 0 42%;min-height:0;display:flex;flex-direction:column}
 .dash-pager{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none}
 .dash-page{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px;min-height:0}
-.droom{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer;transition:opacity .3s,border-color .3s}
-.droom::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--zaccent,var(--accent))}
-.droom.closed{opacity:.55}
+.droom{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer;transition:opacity .3s,border-color .3s,background .3s,filter .3s}
+.droom::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--zaccent,var(--accent));transition:opacity .3s}
+.droom.closed{opacity:.42;background:transparent;border-color:transparent;filter:saturate(.25)}
+.droom.closed::before{opacity:.3}
+[data-theme="light"] .droom.closed{opacity:.75;background:#d7dce8}
 .droom.main{border-color:var(--accent);background:var(--accent-soft)}
 .droom .d-name{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;min-width:0}
 .droom .d-name .nm-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1169,7 +1177,7 @@ const info = () => (ac() && ac().info) || {};
 const zones = () => (ac() && ac().zones) || {};
 const zoneIds = () => Object.keys(zones()).sort((a,b)=>zones()[a].number-zones()[b].number);
 const zName = id => (((S.settings.ui||{}).zones||{})[id]||{}).name || (zones()[id]||{}).name || id;
-const zColor = id => (S.settings.ui.zones[id]||{}).color || ZONE_COLORS[((zones()[id]||{}).number||1)-1 % ZONE_COLORS.length] || ZONE_COLORS[0];
+const zColor = id => (S.settings.ui.zones[id]||{}).color || ZONE_COLORS[(((zones()[id]||{}).number||1)-1) % ZONE_COLORS.length] || ZONE_COLORS[0];
 const haptic = ms => { try { navigator.vibrate && navigator.vibrate(ms||8); } catch(e){} };
 const fmtT = t => (t==null||t===0) ? null : Number(t).toFixed(1);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1410,6 +1418,12 @@ function clampStep(v, inp){
   if(inp.min!=="") x = Math.max(parseFloat(inp.min), x);
   if(inp.max!=="") x = Math.min(parseFloat(inp.max), x);
   return dec ? x.toFixed(dec) : String(Math.round(x));
+}
+/* programmatic .value changes on an enhanced number input don't reach the
+   visible stepper text — call this after setting .value from code */
+function syncNumber(inp){
+  const w = inp && inp.nextElementSibling;
+  if (w && w.classList && w.classList.contains("nstepper")) w.querySelector(".ns-val").value = inp.value;
 }
 function enhanceNumber(inp){
   if(inp.dataset.enhanced || inp.hasAttribute("data-plain")) return;
@@ -2050,13 +2064,15 @@ function renderHomeBottom() {
 function renderBudgetBanner() {
   const b = S.budget;
   const el = $("#budgetBanner");
-  if (!b || !b.daily || b.stage < 1) { el.style.display = "none"; return; }
+  // /api/cost calls it "daily"; the live WS budget push calls it "budget"
+  const daily = b && (b.daily != null ? b.daily : b.budget);
+  if (!b || !daily || b.stage < 1) { el.style.display = "none"; return; }
   el.style.display = "flex";
   el.classList.toggle("crit", b.stage >= 2);
   const msg = b.stage >= 3 ? "Daily budget well exceeded — system switched off"
     : b.stage >= 2 ? "Daily budget exceeded — fan restricted to Low"
     : "Daily budget exceeded";
-  el.innerHTML = `${icon("i-info")}<span>${msg} · $${b.spent.toFixed(2)} of $${b.daily.toFixed(2)}</span>`;
+  el.innerHTML = `${icon("i-info")}<span>${msg} · $${b.spent.toFixed(2)} of $${daily.toFixed(2)}</span>`;
 }
 $("#powerBtn").addEventListener("click", () => set({ [AC]: { info: { state: info().state === "on" ? "off" : "on" } } }));
 $$(".auto-targets .stepper").forEach(st => {
@@ -2350,15 +2366,17 @@ setInterval(() => {
     if (span) span.textContent = rem > 0 ? fmtDur(Math.ceil(rem/60)) : "…";
   });
 }, 1000);
+let ROOMS_SIG = "";
 function renderRooms() {
   const z = zones(), i = info();
   const ids = zoneIds();
   const list = $("#roomList");
   if (!ids.length) {
+    ROOMS_SIG = "";
     list.innerHTML = `<div class="empty">${icon("i-wind")}No controller connected.<br>Rooms appear once BetterAir reaches your Advantage Air system.</div>`;
     return;
   }
-  list.innerHTML = ids.map(id => {
+  const html = ids.map(id => {
     const zz = z[id];
     const open = zz.state === "open";
     const hasSensor = zz.type !== 0;
@@ -2386,6 +2404,11 @@ function renderRooms() {
       <button class="pal" data-pal="${id}" title="Customise colour">${icon("i-palette")}</button>
     </div>`;
   }).join("");
+  // state pushes arrive every ~4s; rebuilding identical HTML kills in-flight
+  // taps (listeners die with the old nodes) — only rebuild when something changed
+  if (html === ROOMS_SIG) return;
+  ROOMS_SIG = html;
+  list.innerHTML = html;
   list.querySelectorAll("[data-row]").forEach(row => row.addEventListener("click", ev => {
     if (ev.target.closest("[data-rstep],[data-rmain],[data-rdamper],[data-pal],[data-rt]")) return;
     const id = row.dataset.row;
@@ -3095,15 +3118,19 @@ function autoBuilder(a) {
     body.querySelector("#abName").value = rule.name;
     paintConds(); paintActs();
   };
+  /* Build the stored form on a COPY — the live `rule` must stay in builder-UI
+     shape, or a dry-run ("Run actions now") followed by Save would re-convert
+     already-converted actions and silently empty them. */
   function collectRule() {
-    rule.name = body.querySelector("#abName").value.trim() || "Untitled automation";
-    rule.cooldown = Number(body.querySelector("#abCooldown").value)||0;
-    if (rule.precool && rule.precool.enabled) {
-      rule.precool = { enabled:true, zone: body.querySelector("#abPcZone").value, temp: abPcTemp,
+    const out = JSON.parse(JSON.stringify(rule));
+    out.name = body.querySelector("#abName").value.trim() || "Untitled automation";
+    out.cooldown = Number(body.querySelector("#abCooldown").value)||0;
+    if (out.precool && out.precool.enabled) {
+      out.precool = { enabled:true, zone: body.querySelector("#abPcZone").value, temp: abPcTemp,
         by: body.querySelector("#abPcBy").value || "22:00",
         mode: body.querySelector("#abPcMode").value, fan: body.querySelector("#abPcFan").value };
     }
-    rule.actions = rule.actions.map(act => {
+    out.actions = out.actions.map(act => {
       if (act.type==="preset") return { type:"preset", id:act.id };
       if (act.type==="vacation") return { type:"vacation" };
       const stored = { type:"set", payload: actToPayload(act) };
@@ -3118,15 +3145,14 @@ function autoBuilder(a) {
       }
       return stored;
     });
-    return rule;
+    return out;
   }
   body.querySelector("#abSave").onclick = async () => {
-    collectRule();
-    const stored = JSON.parse(JSON.stringify(rule));
+    const stored = collectRule();
     try {
       const r = await api("/api/automations","POST",stored);
       S.autos[r.id] = Object.assign({}, stored, { id:r.id });
-      toast(`Automation “${rule.name}” saved`, "i-bolt");
+      toast(`Automation “${stored.name}” saved`, "i-bolt");
       closeSheet(); renderRoutines();
     } catch(e){
       if (String(e.message) === "400") toast("Limit of 50 automations reached", "i-info");
@@ -3135,7 +3161,7 @@ function autoBuilder(a) {
   };
   body.querySelector("#abRun").onclick = async () => {
     // dry-run: execute the actions as currently edited, without waiting for a trigger
-    const draft = JSON.parse(JSON.stringify(collectRule()));
+    const draft = collectRule();
     await api("/api/automations/test", "POST", { actions: draft.actions, name: draft.name }).catch(()=>{});
     toast("Actions executed", "i-bolt"); loadAutoLog();
   };
@@ -3322,7 +3348,7 @@ function renderActivity() {
   if (!el) return;
   const rows = (S.activity||[]).slice(-15).reverse();
   el.innerHTML = rows.map(a => `
-    <div class="act-row">${icon("i-bolt")}
+    <div class="activity-row">${icon("i-bolt")}
       <div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
       <span class="a-time">${new Date(a.t*1000).toLocaleString([],{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})}</span>
     </div>`).join("") || `<div class="empty" style="padding:16px">No changes logged yet</div>`;
@@ -3593,7 +3619,7 @@ function pinPad(onDone, title, sub) {
     <div style="font-size:13px;color:var(--text2);text-align:center">${sub||"Enter 4–8 digits"}</div>
     <div class="pin-dots" id="pinDots"></div>
     <div class="pin-pad" id="pinPad">
-      ${[1,2,3,4,5,6,7,8,9].map(n=>`button data-n="${n}">${n}</button>`).join("")}
+      ${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join("")}
       <button class="fn" data-act="del">⌫</button>
       <button data-n="0">0</button>
       <button class="fn" data-act="ok">OK</button>
@@ -3911,12 +3937,14 @@ function tariffSheet() {
         const rates = p.rates || {};
         if (rates.flat != null && !rates.peak) {
           body.querySelector("#tfRate").value = rates.flat;
+          syncNumber(body.querySelector("#tfRate"));
           setMode("flat");
         } else {
           if (rates.peak != null) body.querySelector("#touPeak").value = rates.peak;
           if (rates.shoulder != null) body.querySelector("#touShoulder").value = rates.shoulder;
           if (rates.offpeak != null) body.querySelector("#touOffpeak").value = rates.offpeak;
           if (p.supply) body.querySelector("#touSupply").value = p.supply;
+          ["#touPeak","#touShoulder","#touOffpeak","#touSupply"].forEach(s => syncNumber(body.querySelector(s)));
           if ((p.windows||[]).length) { tou.windows = p.windows; paintWindows(); }
           tou.plan = {retailer:p.retailer, id:p.id, name:p.name};
           setMode("tou");
@@ -4423,7 +4451,7 @@ function renderDataSettings() {
   $("#activityBtn").onclick = async () => {
     const r = await api("/api/activity").catch(()=>({activity:[]}));
     openSheet("Activity", (r.activity||[]).slice(-60).reverse().map(a => `
-      <div class="act-row">${icon("i-bolt")}
+      <div class="activity-row">${icon("i-bolt")}
         <div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
         <span class="a-time">${new Date(a.t*1000).toLocaleString([],{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})}</span>
       </div>`).join("") || `<div class="empty">No activity yet</div>`);
@@ -4798,7 +4826,7 @@ function widgetHTML(key) {
   }
   if (key === "activity") {
     return `<div class="chart-title">Activity</div>` + ((S.activity||[]).slice(-10).reverse().map(a => `
-      <div class="act-row">${icon("i-bolt")}<div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
+      <div class="activity-row">${icon("i-bolt")}<div class="a-t">${esc(a.text)}<div class="a-c">${esc(a.client)}</div></div>
       <span class="a-time">${new Date(a.t*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span></div>`).join("") || `<div class="empty">No activity yet</div>`);
   }
   if (key === "review") {
@@ -4878,7 +4906,7 @@ function buildDashCarousel() {
   $$("#dashInsDots i").forEach(d => d.onclick = () => {
     DASH.widget = Number(d.dataset.dwpage);
     dashManualPause();
-    car.scrollTo({ left: DASH.widget * (car.clientWidth + 12), behavior: "smooth" });
+    dashScrollTo(car, DASH.widget);
     paintInsDots();
   });
   paintInsDots();
@@ -4888,12 +4916,16 @@ function buildDashCarousel() {
   if (!DASH.bound) {
     DASH.bound = true;
     car.addEventListener("scroll", () => {
+      // programmatic smooth scrolls (auto-rotation / dot taps) pass through
+      // intermediate pages — don't treat those as manual swipes
+      if (DASH.scrolling) { paintInsDots(); return; }
       const wi = Math.round(car.scrollLeft / Math.max(1, car.clientWidth + 12));
       if (wi !== DASH.widget) { DASH.widget = wi; dashManualPause(); }
       paintInsDots();
     }, { passive: true });
-    // any touch/wheel on the carousel pauses auto-rotation
-    ["pointerdown","wheel"].forEach(ev => car.addEventListener(ev, dashManualPause, { passive: true }));
+    // any touch/wheel on the carousel pauses auto-rotation (and cancels the
+    // programmatic-scroll guard so a real swipe is tracked immediately)
+    ["pointerdown","wheel"].forEach(ev => car.addEventListener(ev, () => { DASH.scrolling = false; dashManualPause(); }, { passive: true }));
     // "open Settings" buttons inside widgets (rate-not-set / solar-not-set-up)
     car.addEventListener("click", ev => {
       if (ev.target.closest("[data-gosettings]")) { openDashSettings(); }
@@ -4943,6 +4975,14 @@ function renderDashWidgetIf(key) {
   const el = car.querySelector(`[data-widget="${key}"]`);
   if (el) { el.innerHTML = widgetHTML(key); drawDashCharts(); }
 }
+/* smooth-scroll to a widget without the scroll handler mistaking the animated
+   intermediate positions for a manual swipe (which would pause rotation) */
+function dashScrollTo(car, wi) {
+  DASH.scrolling = true;
+  clearTimeout(DASH.scrollTimer);
+  car.scrollTo({ left: wi * (car.clientWidth + 12), behavior: "smooth" });
+  DASH.scrollTimer = setTimeout(() => { DASH.scrolling = false; }, 700);
+}
 function dashManualPause() {
   const nowS = Date.now()/1000;
   const prefs = dashPrefs();
@@ -4963,7 +5003,7 @@ function startDashTick() {
       const widgets = dashWidgets();
       DASH.widget = (DASH.widget + 1) % widgets.length;
       DASH.tf = 0;
-      car.scrollTo({ left: DASH.widget * (car.clientWidth + 12), behavior: "smooth" });
+      dashScrollTo(car, DASH.widget);
       DASH.nextWidget = nowS + prefs.rotateSec;
       DASH.nextTf = nowS + tfInt;
       applyDashTf();

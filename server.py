@@ -509,10 +509,15 @@ async def poll_loop() -> None:
                 if not RT.discovering:
                     asyncio.create_task(ensure_connection())
             if RT.state:
-                await check_room_timers()
-                await check_open_windows()
+                # while disconnected the snapshot is stale: don't log phantom
+                # runtime/cost or expire room timers against it (timers fire
+                # once the controller is reachable again)
+                if RT.connected:
+                    await check_room_timers()
+                    await check_open_windows()
                 await push_state()
-                await maybe_log()
+                if RT.connected:
+                    await maybe_log()
         except Exception as e:
             RT.last_error = str(e)
         await asyncio.sleep(POLL_INTERVAL)
@@ -928,15 +933,20 @@ async def solar_read_modbus(cfg: Dict[str, Any]) -> Optional[float]:
 async def solar_ws_loop(cfg: Dict[str, Any]) -> None:
     """Generic WebSocket inverter feed: keep the latest watts from JSON messages."""
     import websockets
-    url = cfg.get("wsUrl", "")
-    path = [p for p in (cfg.get("jsonPath") or "").split(".") if p]
     while config.get("solar", {}).get("enabled") and config["solar"].get("brand") == "custom" \
             and config["solar"].get("wsUrl", "").startswith("ws"):
+        # re-read each (re)connect so editing wsUrl/jsonPath in Settings takes
+        # effect without a server restart
+        cfg = config.get("solar") or {}
+        url = cfg.get("wsUrl", "")
+        path = [p for p in (cfg.get("jsonPath") or "").split(".") if p]
         try:
             async with websockets.connect(url, open_timeout=6, ping_interval=20) as ws:
                 RT.solar["ok"] = True
                 RT.solar["error"] = ""
                 async for raw in ws:
+                    if (config.get("solar") or {}).get("wsUrl", "") != url:
+                        break   # feed URL changed — reconnect with the new one
                     try:
                         cur: Any = json.loads(raw)
                         for part in path:
@@ -1868,27 +1878,31 @@ async def api_history(hours: float = 24, max: int = 500, date: Optional[str] = N
 
 @app.get("/api/history.csv")
 async def api_history_csv(hours: float = 24, date: Optional[str] = None):
-    rows = read_history(hours, 100000, date)
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    zone_ids: List[str] = []
-    for r in rows:
-        for ac in r.get("ac", {}).values():
-            for z in ac.get("zones", {}):
-                if z not in zone_ids:
-                    zone_ids.append(z)
-    zone_ids.sort()
-    w.writerow(["time"] + [f"{z}_measured" for z in zone_ids] + [f"{z}_target" for z in zone_ids] + ["mode", "state", "fan"])
-    for r in rows:
-        ac = next(iter(r.get("ac", {}).values()), {})
-        zs = ac.get("zones", {})
-        w.writerow(
-            [datetime.fromtimestamp(r["t"]).isoformat(timespec="seconds")]
-            + [zs.get(z, {}).get("m", "") for z in zone_ids]
-            + [zs.get(z, {}).get("s", "") for z in zone_ids]
-            + [ac.get("mode", ""), ac.get("state", ""), ac.get("fan", "")]
-        )
-    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+    def build() -> str:
+        rows = read_history(hours, 100000, date)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        zone_ids: List[str] = []
+        for r in rows:
+            for ac in r.get("ac", {}).values():
+                for z in ac.get("zones", {}):
+                    if z not in zone_ids:
+                        zone_ids.append(z)
+        zone_ids.sort()
+        w.writerow(["time"] + [f"{z}_measured" for z in zone_ids] + [f"{z}_target" for z in zone_ids] + ["mode", "state", "fan"])
+        for r in rows:
+            ac = next(iter(r.get("ac", {}).values()), {})
+            zs = ac.get("zones", {})
+            w.writerow(
+                [datetime.fromtimestamp(r["t"]).isoformat(timespec="seconds")]
+                + [zs.get(z, {}).get("m", "") for z in zone_ids]
+                + [zs.get(z, {}).get("s", "") for z in zone_ids]
+                + [ac.get("mode", ""), ac.get("state", ""), ac.get("fan", "")]
+            )
+        return buf.getvalue()
+    # parsing + writing up to 100k rows must not block the event loop
+    text = await asyncio.to_thread(build)
+    return PlainTextResponse(text, media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=betterair-history.csv"})
 
 
@@ -2001,6 +2015,7 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
     zone_kwh: Dict[str, float] = {}
     zone_cost: Dict[str, float] = {}
     zone_buckets: Dict[str, Dict[int, float]] = {}
+    zone_cost_buckets: Dict[str, Dict[int, float]] = {}
     total_cost = solar_kwh = solar_used = solar_saved = 0.0
     prev_t, prev_kw, prev_open, prev_solar = None, None, [], 0.0
     for r in rows:
@@ -2055,9 +2070,12 @@ def integrate(rows: List[Dict[str, Any]], spec: Dict[str, Any], hourly: bool):
                         zone_cost[zid] = zone_cost.get(zid, 0.0) + cshare
                         zb = zone_buckets.setdefault(zid, {})
                         zb[key] = zb.get(key, 0.0) + share
+                        zcb = zone_cost_buckets.setdefault(zid, {})
+                        zcb[key] = zcb.get(key, 0.0) + cshare
         prev_t, prev_kw, prev_open, prev_solar = r["t"], kw, open_ids, sw
     return (kwh, buckets, day_map,
-            {"kwh": zone_kwh, "buckets": zone_buckets, "cost": zone_cost},
+            {"kwh": zone_kwh, "buckets": zone_buckets, "cost": zone_cost,
+             "costBuckets": zone_cost_buckets},
             {"total": total_cost, "byDay": day_cost, "solarKwh": solar_kwh,
              "solarUsedKwh": solar_used, "solarSaved": solar_saved})
 
@@ -2120,7 +2138,8 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
     rooms = {
         zid: {
             "kwh": round(zk, 3), "cost": round(zone_energy["cost"].get(zid, 0.0), 2),
-            "series": [{"t": k, "cost": round(zone_energy["buckets"].get(zid, {}).get(k, 0.0) * rate, 3)}
+            # TOU-aware per-bucket cost (same math as the room totals), not kWh × current rate
+            "series": [{"t": k, "cost": round(zone_energy["costBuckets"].get(zid, {}).get(k, 0.0), 3)}
                        for k in bucket_keys],
         }
         for zid, zk in zone_energy["kwh"].items()

@@ -700,6 +700,38 @@ body.dash #app{max-width:none}
 #dashLeft{flex:0 0 33%;min-width:0;display:flex;flex-direction:column}
 #dashLeft .view{display:flex;flex-direction:column;height:100%}
 #dashLeft .hero{flex:1;min-height:0}
+/* Dashboard home panel: pinned scenes already live in the middle strip
+   (#dashScenes), so drop the Home bottom row and scale the hero up to use
+   the freed space. Wide layout only — the stacked <900px layout keeps the
+   compact sizing so its fixed-height column never overflows. */
+body.dash #homeBottom{display:none}
+@media(min-width:901px){
+  body.dash #dashLeft .hero{padding:22px 26px 20px}
+  body.dash #dashLeft .hero-status{font-size:15px}
+  body.dash #dashLeft .hero-mode{font-size:32px}
+  body.dash #dashLeft .power{width:66px;height:66px}
+  body.dash #dashLeft .power svg{width:30px;height:30px}
+  body.dash #dashLeft .big-temp{font-size:clamp(72px,15vh,128px)}
+  body.dash #dashLeft .temp-btn{width:64px;height:64px}
+  body.dash #dashLeft .temp-btn svg{width:28px;height:28px}
+  body.dash #dashLeft .temp-sub{font-size:15px;min-height:22px}
+  body.dash #dashLeft .set-line{font-size:14px}
+  body.dash #dashLeft .timer-bin{width:46px;height:46px}
+  body.dash #dashLeft .timer-bin svg{width:20px;height:20px}
+  body.dash #dashLeft .timer-read .lbl{font-size:17px}
+  body.dash #dashLeft .timer-read .v{font-size:44px}
+  body.dash #dashLeft .timer-read .u{font-size:14px}
+  body.dash #dashLeft .timer-step button{width:42px;height:42px}
+  body.dash #dashLeft .timer-step button svg{width:18px;height:18px}
+  body.dash #dashLeft .timer-chips .chip{padding:7px 14px;font-size:13px}
+  body.dash #dashLeft .seg button{padding:12px 6px;font-size:12.5px}
+  body.dash #dashLeft .seg button svg{width:23px;height:23px}
+  body.dash #dashLeft .seg.flat button{padding:12px 8px;font-size:14.5px}
+  body.dash #dashLeft .auto-targets .card{padding:16px 18px}
+  body.dash #dashLeft .auto-targets .lbl{font-size:14px}
+  body.dash #dashLeft .stepper button{width:42px;height:42px}
+  body.dash #dashLeft .stepper .val{font-size:18px}
+}
 #dashRight{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 #dashRooms{position:relative;flex:0 0 42%;min-height:0;display:flex;flex-direction:column}
 .dash-pager{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none}
@@ -1163,6 +1195,11 @@ const S = {
   history: [], analytics: null, cost: null, date: null, view: "home", range: 24,
   legendOff: {}, usageOff: {}, roomCostOff: {}, interacting: false, slideDrag: false, lastView: "home", offlineBypass: false,
 };
+// safety net: a damper press that ends without a value change never fires
+// "change", and a drag on a node removed by a re-render fires nothing — either
+// would leave S.interacting stuck true and freeze live room re-renders.
+addEventListener("pointerup", () => { S.interacting = false; });
+addEventListener("pointercancel", () => { S.interacting = false; });
 const MODES = {
   cool: { label: "Cool", icon: "i-cool", color: "#38bdf8" },
   heat: { label: "Heat", icon: "i-heat", color: "#fb923c" },
@@ -1566,8 +1603,9 @@ function applyTheme(t) {
     sb.style.display = "none";
     requestAnimationFrame(() => requestAnimationFrame(() => { sb.style.display = ""; }));
   }
-  // on tablets the theme button becomes the dashboard toggle (light mode is enough there)
-  if (isTablet()) {
+  // on tablets (or any device with dashboard mode enabled) the theme button
+  // becomes the dashboard toggle
+  if (isTablet() || dashOn()) {
     $("#themeBtn").innerHTML = icon("i-grid");
     $("#themeBtn").title = dashOn() && !S.dashSuspended ? "Switch to normal mode" : "Switch to dashboard";
   } else {
@@ -1579,7 +1617,11 @@ setInterval(() => {
   if (document.documentElement.dataset.theme !== t) applyTheme(t);
 }, 30000);
 $("#themeBtn").addEventListener("click", () => {
-  if (isTablet()) {
+  // dashOn() covers devices where dashboard mode was enabled manually but the
+  // UA isn't detected as a tablet — otherwise the grid button fell through to
+  // the theme toggle and "Dashboard" turned on dark mode instead.
+  if (isTablet() || dashOn() || S.dashSuspended) {
+    if ($("#overlay").classList.contains("open")) closeSheet();
     if (S.dashSuspended) { S.dashSuspended = false; applyDashMode(); }
     else setDash(!dashOn());
     haptic();
@@ -1648,7 +1690,7 @@ function connectWS() {
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
     if (m.type === "state") { S.state = m.payload; renderAll(); }
-    else if (m.type === "presets") { S.presets = m.payload; if (S.view==="routines") renderRoutines(); renderHomeBottom(); renderDashScenes(); }
+    else if (m.type === "presets") { S.presets = m.payload; if (S.view==="routines") renderRoutines(); renderHomeBottom(); renderDashScenes(); migrateSceneMainZone(); }
     else if (m.type === "automations") { S.autos = m.payload; if (S.view==="routines") renderRoutines(); }
     else if (m.type === "settings") { S.settings = m.payload; renderAll(); }
     else if (m.type === "budget") { S.budget = m.payload; renderBudgetBanner(); }
@@ -2000,6 +2042,45 @@ function sceneEffectivePayload(p) {
     if (ac && ac.info && ac.info.state === "on") ac.info.countDownToOff = dur;
   return payload;
 }
+/* Scenes record the main room (myZone) that was active when they were saved.
+   Legacy scenes lack it: backfill once with the room that cools down slowest
+   in the logged data; with no usable cool-down data, the currently hottest
+   room; if they're all equally hot, a random one. */
+let sceneMzBusy = false;
+async function migrateSceneMainZone() {
+  if (sceneMzBusy || !S.state || !S.state.data) return;
+  const needs = p => p && p.action === "settings" && p.payload && p.payload[AC]
+    && p.payload[AC].info && p.payload[AC].info.myZone == null;
+  const remote = Object.values(S.presets.presets || {}).filter(needs);
+  const ls = localScenes();
+  const local = Object.values(ls).filter(needs);
+  if (!remote.length && !local.length) return;
+  const z = zones();
+  const ids = zoneIds().filter(id => z[id] && z[id].type !== 0);
+  if (!ids.length) return;
+  sceneMzBusy = true;
+  try {
+    let cr = {};
+    try { cr = (await api("/api/coolrates")).zones || {}; } catch(e){}
+    const rated = ids.filter(id => { const c = (cr[id]||{}).cool; return c && c.sufficient; });
+    let num;
+    if (rated.length) {
+      rated.sort((a,b) => cr[a].cool.rate - cr[b].cool.rate);   // slowest cool-down first
+      num = z[rated[0]].number;
+    } else {
+      const t = id => Number(z[id].measuredTemp) || 0;
+      const max = Math.max(...ids.map(t));
+      const hottest = ids.filter(id => t(id) === max);
+      num = z[hottest[Math.floor(Math.random()*hottest.length)]].number;
+    }
+    for (const p of remote) {
+      p.payload[AC].info.myZone = num;
+      await api("/api/presets","POST",p).catch(()=>{});
+    }
+    for (const p of local) { p.payload[AC].info.myZone = num; ls[p.id] = p; }
+    if (local.length) saveLocalScenes(ls);
+  } finally { sceneMzBusy = false; }
+}
 function applyInputJS(payload, inp, val) {
   if (val == null || val === "") return payload;
   payload = JSON.parse(JSON.stringify(payload));
@@ -2050,11 +2131,17 @@ function runScene(p) {
     applyRoutinePayload(p, vals);
   };
 }
+let homeBottomSig = "";
 function renderHomeBottom() {
   const pinned = allScenes().filter(p => p.pinHome);
   const el = $("#homeBottom");
   // smart buttons: too many pinned scenes ⇒ icons only
   const iconOnly = pinned.length > 4;
+  // skip identical rebuilds — renderHome runs on every live push and a full
+  // innerHTML swap mid-tap swallows the tap
+  const sig = pinned.map(p => `${p.id}:${p.emoji||""}:${p.name}`).join("|") + (iconOnly ? "#i" : "");
+  if (sig === homeBottomSig) return;
+  homeBottomSig = sig;
   el.innerHTML = pinned.length ? `<div class="qb-row">${pinned.map(p =>
     `<button class="qb ${iconOnly?"icon-only":""}" data-pin="${p.id}" title="${esc(p.name)}"><span class="e">${esc(p.emoji || "✨")}</span>${iconOnly?"":`<span class="qb-nm">${esc(p.name)}</span>`}</button>`).join("")}</div>` : "";
   el.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => {
@@ -2581,7 +2668,7 @@ function actionPayload(action) {
 }
 function capturePayload() {
   const i = info(), z = zones();
-  const ip = { state:i.state, mode:i.mode, fan:i.fan, setTemp:i.setTemp };
+  const ip = { state:i.state, mode:i.mode, fan:i.fan, setTemp:i.setTemp, myZone:i.myZone };
   if ("myAutoCoolTargetTemp" in i) { ip.myAutoCoolTargetTemp = i.myAutoCoolTargetTemp; ip.myAutoHeatTargetTemp = i.myAutoHeatTargetTemp; }
   const zp = {};
   for (const id of zoneIds()) {
@@ -2787,7 +2874,7 @@ function sceneEditor(p) {
     else {
       const zp = {};
       for (const id of zoneIds()) zp[id] = { state: manual.zones[id] ? "open" : "close" };
-      payload = { [AC]: { info: { state:"on", mode:manual.mode, setTemp:manual.setTemp, fan:manual.fan }, zones: zp } };
+      payload = { [AC]: { info: { state:"on", mode:manual.mode, setTemp:manual.setTemp, fan:manual.fan, myZone:info().myZone }, zones: zp } };
     }
     const duration = action === "settings" ? (Number(body.querySelector("#scDuration").value) || 0) : 0;
     const precool = precoolOn ? {
@@ -3700,14 +3787,14 @@ function renderSolarInsight() {
     <div class="cost-top">
       <div>
         <div class="cost-big" style="color:var(--warn)">$${(s.saved||0).toFixed(2)} <small>saved by solar</small></div>
-        <div class="cost-meta">${s.ok?`${s.w} W generating now`:"waiting for inverter data"} · ${s.coverage}% of aircon energy covered</div>
+        <div class="cost-meta">${s.ok?`${s.w} W generating now`:"waiting for inverter data"} · ${s.liveCoverage!=null?`covering ${s.liveCoverage}% of current draw`:"AC off"}</div>
       </div>
       <div class="cost-live"><div class="w">${s.w||0} W</div><div class="l">solar now</div></div>
     </div>
     <div class="analytics-grid" style="margin-top:12px">
       ${stat((s.kwh||0).toFixed(2)+" kWh","Generated")}
       ${stat((s.usedKwh||0).toFixed(2)+" kWh","Used by aircon")}
-      ${stat((s.coverage||0)+"%","Coverage")}
+      ${stat((s.coverage||0)+"%","Range coverage")}
       ${stat("$"+(s.saved||0).toFixed(2),"Money saved")}
     </div>
     <canvas id="solarChart" style="margin-top:12px"></canvas>
@@ -3760,7 +3847,7 @@ function renderCost(c) {
       </div>
       <div class="cost-live"><div class="w">${c.currentW} W</div><div class="l">drawing now</div></div>
     </div>
-    ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?`Solar ${solar.w} W now · ${solar.usedKwh.toFixed(2)} kWh used here · ${solar.coverage}% of energy covered`:"Solar enabled — waiting for inverter data"}</span></div>`:""}
+    ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?(solar.liveCoverage!=null?`Solar ${solar.w} W now · covering ${solar.liveCoverage}% of current draw · ${solar.usedKwh.toFixed(2)} kWh used here`:`Solar ${solar.w} W now · AC off · ${solar.usedKwh.toFixed(2)} kWh used here`):"Solar enabled — waiting for inverter data"}</span></div>`:""}
     ${!rateSet?`<div class="rate-unset">${icon("i-bolt")}<span style="flex:1">You haven't set your electricity rate yet.</span><button class="btn small" id="rateGoSettings">Settings</button></div>`:""}
     <select id="modelSel" title="System model for estimates">
       ${c.models.map(m=>`<option value="${m.id}" ${m.id===c.model?"selected":""}>${esc(m.label)}</option>`).join("")}
@@ -4186,7 +4273,10 @@ function renderSettings() {
   $$("#settingsCard [data-th]").forEach(b => b.onclick = () => {
     try { localStorage.setItem("ba-theme-pref", b.dataset.th); } catch(e){}
     applyTheme(resolveTheme());
-    renderSettings();
+    // update the highlight directly: renderSettings() bails while focus is
+    // inside the card (the tapped button keeps focus), so a full re-render
+    // would leave the .on highlight stuck on the previous choice.
+    $$("#settingsCard [data-th]").forEach(x => x.classList.toggle("on", x === b));
   });
   $("#exportCsvBtn").onclick = () => { window.open(`/api/history.csv?${statsQuery()}`, "_blank"); };
   $("#homeNameSave").onclick = async () => {
@@ -4583,6 +4673,7 @@ function suspendDash() {
   S.dashSuspended = true;
   document.body.classList.remove("dash");
   document.body.classList.remove("dash-settings");
+  $("#themeBtn").title = "Return to dashboard";
   $("#main").insertBefore($("#view-home"), $("#view-zones"));
 }
 function applyDashMode() {
@@ -4621,7 +4712,8 @@ function renderDashRooms() {
   // rooms that are ON float to the front (stable — keeps the user's order within each group)
   const ids = orderedZoneIds().sort((a, b) => ((z[b]||{}).state === "open") - ((z[a]||{}).state === "open"));
   const pager = $("#dashRoomPager");
-  const sig = ids.join(",");
+  // include sensor/damper type: a room switching kind needs different controls
+  const sig = ids.map(id => id + ":" + ((z[id]||{}).type !== 0)).join(",");
   if (sig !== DASH.sig) {
     DASH.sig = sig;
     const keepScroll = pager.scrollLeft;
@@ -4760,7 +4852,7 @@ function widgetHTML(key) {
       <div class="dash-cost-big">${c.rateSet?`$${(c.cost||0).toFixed(2)}`:`${(c.kwh||0).toFixed(2)} kWh`} <small>estimated</small></div>
       <div class="dash-live"><span><b>${c.currentW||0} W</b> drawing now</span><span><b>${(c.kwh||0).toFixed(2)}</b> kWh</span>${rateTxt?`<span>${rateTxt}</span>`:""}</div>
       ${!c.rateSet?`<div class="rate-unset">${icon("i-bolt")}<span style="flex:1">Rate not set</span><button class="btn small" data-gosettings>Settings</button></div>`:""}
-      ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?`Solar ${solar.w} W · ${solar.usedKwh.toFixed(2)} kWh used here · ${solar.coverage}% covered`:"Solar enabled — waiting for inverter"}</span></div>`:""}
+      ${solar.enabled?`<div class="solar-live">${icon("i-sun")}<span>${solar.ok?(solar.liveCoverage!=null?`Solar ${solar.w} W · covering ${solar.liveCoverage}% now · ${solar.usedKwh.toFixed(2)} kWh used here`:`Solar ${solar.w} W · AC off · ${solar.usedKwh.toFixed(2)} kWh used here`):"Solar enabled — waiting for inverter"}</span></div>`:""}
       <canvas id="dwCostSpark" style="margin-top:10px"></canvas>`;
   }
   if (key === "solar") {
@@ -4770,7 +4862,7 @@ function widgetHTML(key) {
       <button class="btn small block" data-gosettings style="margin-top:8px">Open Solar management</button>`;
     return `<div class="chart-title">Solar power</div>
       <div class="dash-cost-big" style="color:var(--warn)">$${(s.saved||0).toFixed(2)} <small>saved</small></div>
-      <div class="dash-live"><span><b>${s.w||0} W</b> generating now</span><span><b>${(s.kwh||0).toFixed(2)}</b> kWh generated</span><span><b>${(s.usedKwh||0).toFixed(2)}</b> kWh used here</span><span><b>${s.coverage||0}%</b> covered</span></div>
+      <div class="dash-live"><span><b>${s.w||0} W</b> generating now</span><span><b>${(s.kwh||0).toFixed(2)}</b> kWh generated</span><span><b>${(s.usedKwh||0).toFixed(2)}</b> kWh used here</span><span><b>${s.liveCoverage!=null?s.liveCoverage:(s.coverage||0)}%</b> ${s.liveCoverage!=null?"covered now":"covered (range)"}</span></div>
       ${s.ok?"":`<div class="solar-live">${icon("i-sun")}<span>Solar enabled — waiting for inverter data</span></div>`}
       <canvas id="dwSolarSpark" style="margin-top:10px"></canvas>`;
   }
@@ -5127,6 +5219,7 @@ function renderDashSettings() {
     S.state = st; S.presets = pr; S.autos = au.automations||{}; S.autoLog = au.log||[]; S.settings = se;
     applyTheme(resolveTheme());
     renderAll();
+    migrateSceneMainZone();
     loadReport();
     api("/api/activity").then(r => { S.activity = r.activity||[]; }).catch(()=>{});
   } catch(e){}

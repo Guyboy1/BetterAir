@@ -140,6 +140,7 @@ class Runtime:
         self.demo: bool = False
         self.device_ip: Optional[str] = config.get("device_ip")
         self.last_poll: float = 0.0
+        self.last_watchdog: float = 0.0   # cooldown for polling re-init (no 15s log flood)
         self.last_error: str = ""
         self.fail_count: int = 0
         self.discovering: bool = False
@@ -2178,7 +2179,12 @@ async def api_cost(hours: float = 24, date: Optional[str] = None):
                   "ok": RT.solar.get("ok", False), "w": round(sw),
                   "kwh": round(ci["solarKwh"], 3), "usedKwh": round(ci["solarUsedKwh"], 3),
                   "saved": round(ci.get("solarSaved", 0.0), 2),
-                  "coverage": round(min(1.0, ci["solarUsedKwh"] / kwh) * 100) if kwh > 0.01 else 0},
+                  "coverage": round(min(1.0, ci["solarUsedKwh"] / kwh) * 100) if kwh > 0.01 else 0,
+                  # instantaneous coverage — the range "coverage" above averages in
+                  # night-time grid runtime, so it reads ~0% even when solar is
+                  # fully covering the draw RIGHT NOW. null when AC is off/idle.
+                  "liveCoverage": round(min(1.0, sw * 1000.0 / current_w) * 100)
+                                  if current_w > 10 and RT.solar.get("ok") else None},
         "days": [{"date": d, "kwh": round(v, 3), "cost": round(ci["byDay"].get(d, 0.0), 2)}
                  for d, v in sorted(by_day.items())],
         "series": series, "hourly": hourly, "rooms": rooms,
@@ -2861,7 +2867,11 @@ async def watchdog_loop() -> None:
                     RT.tasks[name] = asyncio.create_task(factory())
             stale = RT.connected and not RT.discovering and now() - RT.last_poll > 45
             dropped = RT.had_clients and not RT.clients and now() - RT.last_poll > 20
-            if stale or dropped:
+            # while the controller is unreachable AND every client is gone,
+            # "dropped" stays true indefinitely — without a cooldown this
+            # logged + restarted polling every 15s all night
+            if (stale or dropped) and now() - RT.last_watchdog > 120:
+                RT.last_watchdog = now()
                 await log_activity("Watchdog reinitialising polling — no fresh data", "Watchdog")
                 t = RT.tasks.get("poll")
                 if t:
